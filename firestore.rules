@@ -10,103 +10,109 @@ rules_version = '2';
    الأدوار: gm | tech_manager | qc_manager | lab_supervisor | sample_clerk | lab_tech | site_tech
    ============================================================ */
 service cloud.firestore {
-  match /databases/{database}/documents {
+  match /databases/{uldb}/documents {
 
-    function signed() {
+    function ulSigned() {
       return request.auth != null && request.auth.token.email_verified == true;
     }
-    function email() { return request.auth.token.email.lower(); }
-    function me() { return /databases/$(database)/documents/lab_users/$(email()); }
-    function myDoc() { return get(me()).data; }
-    function myLab() { return myDoc().lab; }
-    function myRole() { return myDoc().role; }
-    function member(lab) { return signed() && exists(me()) && myLab() == lab; }
-    function isTop() { return myRole() == 'gm' || myRole() == 'tech_manager'; }
+    function ulEmail() { return request.auth.token.email.lower(); }
+    function ulMe() { return /databases/$(uldb)/documents/lab_users/$(ulEmail()); }
+    function ulMyDoc() { return get(ulMe()).data; }
+    function ulMyLab() { return ulMyDoc().lab; }
+    function ulMyRole() { return ulMyDoc().role; }
+    function ulMember(lab) { return ulSigned() && exists(ulMe()) && ulMyLab() == lab; }
+    function ulIsTop() { return ulMyRole() == 'gm' || ulMyRole() == 'tech_manager'; }
 
     /* صلاحيات الصفحات: المدير العام والمدير الفني كل حاجة،
        وباقي الأدوار حسب شاشة الصلاحيات، والاستثناء الشخصي (pages) يغلب الدور. */
-    function rolePerms(lab) {
-      return get(/databases/$(database)/documents/labs/$(lab)/roleperm).data.perms;
+    function ulRolePerms(lab) {
+      return get(/databases/$(uldb)/documents/labs/$(lab)/roleperm).data.perms;
     }
-    function hasPermsDoc(lab) {
-      return exists(/databases/$(database)/documents/labs/$(lab)/roleperm);
+    function ulHasPermsDoc(lab) {
+      return exists(/databases/$(uldb)/documents/labs/$(lab)/roleperm);
     }
-    function hasPage(lab, page) {
-      return member(lab) && (
-        isTop() ||
-        (myDoc().pages != null && page in myDoc().pages) ||
-        (hasPermsDoc(lab) && myRole() in rolePerms(lab) && page in rolePerms(lab)[myRole()])
+    function ulHasPage(lab, page) {
+      return ulMember(lab) && (
+        ulIsTop() ||
+        (ulMyDoc().pages != null && page in ulMyDoc().pages) ||
+        (ulHasPermsDoc(lab) && ulMyRole() in ulRolePerms(lab) && page in ulRolePerms(lab)[ulMyRole()])
       );
     }
 
     /* ---------- المستخدمون ---------- */
     match /lab_users/{userEmail} {
-      allow get: if signed() && (email() == userEmail || (member(myLab()) && isTop()));
-      allow list: if signed() && member(myLab()) && isTop();
-      allow create, update: if signed() && member(myLab()) && isTop()
-        && request.resource.data.lab == myLab()
+      allow get: if ulSigned() && (ulEmail() == userEmail || (ulMember(ulMyLab()) && ulIsTop()));
+      allow list: if false;
+      allow create, update: if ulSigned() && ulMember(ulMyLab()) && ulIsTop()
+        && request.resource.data.lab == ulMyLab()
         && request.resource.data.role in ['gm','tech_manager','qc_manager','lab_supervisor','sample_clerk','lab_tech','site_tech'];
-      allow delete: if signed() && member(myLab()) && isTop()
-        && resource.data.lab == myLab() && userEmail != email();
+      allow delete: if ulSigned() && ulMember(ulMyLab()) && ulIsTop()
+        && resource.data.lab == ulMyLab() && userEmail != ulEmail();
+    }
+
+    /* ---------- فهرس مستخدمي المختبر (صفحة المستخدمين) ---------- */
+    match /labs/{lab}/users/{doc} {
+      allow read: if ulMember(lab) && ulIsTop();
+      allow write: if ulMember(lab) && ulIsTop();
     }
 
     /* ---------- صلاحيات الأدوار: بتتقرا لكل الأعضاء وبتتكتب للمدير الفني بس ---------- */
     match /labs/{lab}/roleperm/{doc} {
-      allow read: if member(lab);
-      allow write: if member(lab) && isTop();
+      allow read: if ulMember(lab);
+      allow write: if ulMember(lab) && ulIsTop();
     }
 
     /* ---------- بيانات المختبر ---------- */
     match /labs/{lab}/settings/{doc} {
-      allow read: if member(lab);
-      allow write: if member(lab) && hasPage(lab, 'settings');
+      allow read: if ulMember(lab);
+      allow write: if ulMember(lab) && ulHasPage(lab, 'settings');
     }
 
     match /labs/{lab}/refs/{doc} {
-      allow read: if member(lab);
-      allow write: if member(lab) && hasPage(lab, 'settings');
+      allow read: if ulMember(lab);
+      allow write: if ulMember(lab) && ulHasPage(lab, 'settings');
     }
 
     match /labs/{lab}/clients/{doc} {
-      allow read: if member(lab) && hasPage(lab, 'clients');
-      allow create, update: if member(lab) && hasPage(lab, 'clients') && (isTop() || myRole() == 'sample_clerk');
-      allow delete: if member(lab) && isTop();
+      allow read: if ulMember(lab) && ulHasPage(lab, 'clients');
+      allow create, update: if ulMember(lab) && ulHasPage(lab, 'clients') && (ulIsTop() || ulMyRole() == 'sample_clerk');
+      allow delete: if ulMember(lab) && ulIsTop();
     }
 
     match /labs/{lab}/projects/{doc} {
-      allow read: if member(lab) && hasPage(lab, 'clients');
-      allow create, update: if member(lab) && hasPage(lab, 'clients')
-        && (isTop() || myRole() in ['sample_clerk','qc_manager']);
-      allow delete: if member(lab) && isTop();
+      allow read: if ulMember(lab) && ulHasPage(lab, 'clients');
+      allow create, update: if ulMember(lab) && ulHasPage(lab, 'clients')
+        && (ulIsTop() || ulMyRole() in ['sample_clerk','qc_manager']);
+      allow delete: if ulMember(lab) && ulIsTop();
     }
 
     /* العينات: مسؤول الاستلام والتسجيل هو اللي بيصدر الكود، والفني بيستلم ويحدّث */
     match /labs/{lab}/samples/{doc} {
-      allow read: if member(lab) && hasPage(lab, 'samples');
-      allow create: if member(lab) && hasPage(lab, 'samples')
-        && myRole() in ['sample_clerk','lab_tech','lab_supervisor','qc_manager','tech_manager','gm']
+      allow read: if ulMember(lab) && ulHasPage(lab, 'samples');
+      allow create: if ulMember(lab) && ulHasPage(lab, 'samples')
+        && ulMyRole() in ['sample_clerk','lab_tech','lab_supervisor','qc_manager','tech_manager','gm']
         && request.resource.data.code is string
         && request.resource.data.createdAt is string;
-      allow update: if member(lab) && hasPage(lab, 'samples')
-        && myRole() in ['sample_clerk','lab_tech','lab_supervisor','qc_manager','tech_manager','gm'];
-      allow delete: if member(lab) && isTop();
+      allow update: if ulMember(lab) && ulHasPage(lab, 'samples')
+        && ulMyRole() in ['sample_clerk','lab_tech','lab_supervisor','qc_manager','tech_manager','gm'];
+      allow delete: if ulMember(lab) && ulIsTop();
     }
 
     /* عدادات الأكواد: كل مستخدم يزوّد واحد بس في المرة (منع تخطي الأرقام) */
     match /labs/{lab}/counters/{doc} {
-      allow read: if member(lab) && hasPage(lab, 'samples');
-      allow create: if member(lab) && hasPage(lab, 'samples') && request.resource.data.n == 1;
-      allow update: if member(lab) && hasPage(lab, 'samples') && request.resource.data.n == resource.data.n + 1;
+      allow read: if ulMember(lab) && ulHasPage(lab, 'samples');
+      allow create: if ulMember(lab) && ulHasPage(lab, 'samples') && request.resource.data.n == 1;
+      allow update: if ulMember(lab) && ulHasPage(lab, 'samples') && request.resource.data.n == resource.data.n + 1;
       allow delete: if false;
     }
 
     /* التقارير: إدخال التقارير مربوط بصفحة سجل العينات + صلاحية قسم المادة */
     match /labs/{lab}/reports/{doc} {
-      allow read: if member(lab) && hasPage(lab, 'samples');
-      allow create, update: if member(lab) && hasPage(lab, 'samples')
-        && myRole() in ['lab_tech','lab_supervisor','qc_manager','tech_manager','gm']
-        && (hasPage(lab, request.resource.data.material));
-      allow delete: if member(lab) && isTop();
+      allow read: if ulMember(lab) && ulHasPage(lab, 'samples');
+      allow create, update: if ulMember(lab) && ulHasPage(lab, 'samples')
+        && ulMyRole() in ['lab_tech','lab_supervisor','qc_manager','tech_manager','gm']
+        && (ulHasPage(lab, request.resource.data.material));
+      allow delete: if ulMember(lab) && ulIsTop();
     }
 
     /* أي مسار تاني تحت labs ممنوع */

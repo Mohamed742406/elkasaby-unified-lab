@@ -15,14 +15,19 @@
 cd public && python3 -m http.server 8787
 # http://127.0.0.1:8787/index.html
 ```
-في الوضع التجريبي (من غير Firebase): `mohamed@elkasaby.com` / `demo1234`.
+الدخول بحساب جوجل بس (Firebase Auth) — مفيش إيميل ولا كلمة سر.
+الملف `auth.js` هو اللي بيفتح نافذة جوجل ويجيب التوكن، و`CFG.firebase` في أول `app.js` فيه إعدادات المشروع.
 
 ## تشغيل Firebase
-1. اعمل مشروع Firebase جديد (Spark مجاني) وفعّل Authentication → Email/Password.
-2. انسخ `apiKey` و `projectId` و `authDomain` في كائن `CFG.firebase` أول `public/app.js`.
-3. Firestore → Rules: الصق محتوى `firestore.rules` وانشر.
-4. أنشئ مستند `lab_users/{email}` لكل مستخدم: `{ lab: 'jeddah', role: 'admin', name: '...' }`.
-   أول مستخدم لازم يتعمل من الكونسول (القواعد ما تسمحش لحد يعيّن نفسه).
+النظام مربوط بالفعل بمشروع `elkasaby-lab-reports` (نفس مشروع منصات التربة والخرسانة والأسفلت).
+1. Authentication → Sign-in method: **Google** مفعّل، ودومين `mohamed742406.github.io` في Authorized domains.
+2. `CFG.firebase` في أول `app.js` فيه `apiKey` و`projectId` و`authDomain` — خلاص مضبوطين.
+3. Firestore → Rules: الصق الكتلة اللي في `firestore-rules-add.txt` **جوه** الـ block الموجود
+   (من غير ما تمسح القواعد القديمة) وانشر.
+4. أنشئ مستند `lab_users/{email}` لأول مستخدم من الكونسول:
+   `{ lab: 'jeddah', role: 'gm', name: '...', active: true }` — القواعد ما تسمحش لحد يعيّن نفسه مدير.
+   بعد كده أي حد تاني بيتضاف من داخل النظام: المستخدمون والصلاحيات → مستخدم جديد → الإيميل + الدور،
+   وبيدخل بجوجل بنفس الإيميل وياخد دوره على طول.
 5. عشان كل مختبر يبقى معزول: كل بياناته تحت `labs/{lab}/...` والقواعد بتتأكد من العضوية على كل قراءة وكتابة.
 
 ## النشر

@@ -5,9 +5,9 @@
    ========================================================================== */
 const CFG = {
   firebase: {
-    apiKey: '',                 // ← ضع هنا apiKey للمشروع الجديد
-    projectId: '',              // ← ضع هنا projectId
-    authDomain: ''              // ← projectId.firebaseapp.com
+    apiKey: 'AIzaSyApfaRj4mvE0Ttz5gp03qcVVq3veL4sKv4',   // نفس مشروع المنصات: elkasaby-lab-reports
+    projectId: 'elkasaby-lab-reports',
+    authDomain: 'elkasaby-lab-reports.firebaseapp.com'
   },
   labName: 'منظومة القصبي',
   sections: [
@@ -84,6 +84,8 @@ const CFG = {
   ]
 };;
 const LIVE = !!(CFG.firebase.apiKey && CFG.firebase.projectId);
+/* الدخول بحساب جوجل فقط — Firebase Auth (نفس مشروع المنصات). الملف auth.js بيوفّر المحرك. */
+const AUTH = (window.ElkAuthFactory ? window.ElkAuthFactory(CFG.firebase) : null);
 
 /* ---------------------------------------------------------------- utilities */
 const $ = (s, r) => (r || document).querySelector(s);
@@ -112,11 +114,11 @@ function rolePages(roleKey) {
   return (CFG.roles[roleKey] || {}).pages || ['home'];
 }
 async function loadRolePerms() {
-  if (LIVE) { const d = await Store.get('labs/' + Store.lab + '/roleperm'); ROLEPERM = (d && d.perms) || {}; }
+  if (LIVE) { const d = await Store.get('labs/' + Store.lab + '/roleperm/main'); ROLEPERM = (d && d.perms) || {}; }
   else { ROLEPERM = LS.get('roleperm', {}); }
 }
 async function saveRolePerms() {
-  if (LIVE) await Store.put('labs/' + Store.lab + '/roleperm', { perms: ROLEPERM });
+  if (LIVE) await Store.put('labs/' + Store.lab + '/roleperm/main', { perms: ROLEPERM });
   else LS.set('roleperm', ROLEPERM);
 }
 function allowedPages(u) {
@@ -142,37 +144,45 @@ const Store = {
   mode: LIVE ? 'firestore' : 'demo',
   token: null, user: null, lab: null,
 
-  /* ---- auth ---- */
-  async signIn(email, password) {
-    if (!LIVE) {
-      const users = LS.get('users', {});
-      const u = users[email.toLowerCase()];
-      if (!u) throw new Error('مفيش حساب بالإيميل ده في الوضع التجريبي');
-      if (password !== 'demo1234' && password !== u.password) throw new Error('كلمة المرور غير صحيحة');
-      if (u.active === false) throw new Error('الحساب موقوف — كلّم المدير الفني');
-      this.user = { email: email.toLowerCase(), name: u.name, role: u.role, lab: u.lab, pages: allowedPages(u) };
-      this.lab = u.lab;
-      LS.set('session', this.user);
-      return this.user;
+  /* ---- auth: تسجيل دخول جوجل فقط (مفيش إيميل ولا كلمة سر) ---- */
+  async signInGoogle() {
+    if (!AUTH || !AUTH.configured) throw new Error('النظام مش مربوط بفايربيز — إعدادات Firebase ناقصة');
+    const r = await AUTH.signInGoogle();
+    if (!r) return null;                     /* الموبايل: فتح صفحة جوجل وبيرجع هنا */
+    return this.attachProfile(r.email, r.name);
+  },
+  /* بعد الدخول بجوجل: نجيب مستند lab_users/{email} وناخد منه المختبر والدور */
+  async profileOf(email) {
+    if (!LIVE) return (LS.get('users', {}) || {})[email] || null;
+    try {
+      const j = await this.fsReq('lab_users/' + email);
+      return this.dec({ mapValue: { fields: j.fields || {} } });
+    } catch (e) {
+      const m = String((e && e.message) || '');
+      if (/NOT_FOUND|404/.test(m)) return null;
+      if (/PERMISSION_DENIED|403|insufficient/i.test(m)) throw new Error('مش قادر أقرأ بيانات حسابك من فايربيز — قواعد Firestore لسه مش منشورة (' + m + ')');
+      throw e;
     }
-    const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + CFG.firebase.apiKey,
-      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, returnSecureToken: true }) });
-    const j = await r.json();
-    if (!r.ok) throw new Error((j.error && j.error.message) || 'فشل تسجيل الدخول');
-    this.token = j.idToken;
-    const prof = await this.get('lab_users/' + email.toLowerCase());
-    if (!prof) throw new Error('الحساب مش مربوط بأي مختبر — كلّم مدير النظام');
-    this.user = { email: email.toLowerCase(), name: prof.name || email, role: prof.role, lab: prof.lab };
+  },
+  async attachProfile(email, name) {
+    email = String(email || '').toLowerCase().trim();
+    const prof = await this.profileOf(email);
+    if (!prof) throw new Error('الإيميل ' + email + ' مش مضاف في أي مختبر — اطلب من المدير الفني يضيف إيميلك الأول');
+    if (prof.active === false) throw new Error('الحساب موقوف — كلّم المدير الفني');
+    this.user = { email: email, name: prof.name || name || email, role: prof.role, lab: prof.lab, pages: allowedPages({ role: prof.role, pages: prof.pages || [] }) };
     this.lab = prof.lab;
     LS.set('session', this.user);
     return this.user;
   },
-  resume() {
+  async resume() {
     const s = LS.get('session', null);
-    if (s && s.lab) { this.user = s; this.lab = s.lab; return s; }
-    return null;
+    if (!s || !s.lab) return null;
+    if (AUTH && AUTH.configured) {
+      try { await AUTH.token(); } catch (e) { localStorage.removeItem('elk_u_session'); return null; }
+    }
+    this.user = s; this.lab = s.lab; return s;
   },
-  signOut() { this.user = null; this.lab = null; this.token = null; localStorage.removeItem('elk_u_session'); location.hash = '#/login'; },
+  signOut() { try { if (AUTH) AUTH.signOut(); } catch (e) {} this.user = null; this.lab = null; this.token = null; localStorage.removeItem('elk_u_session'); location.hash = '#/login'; },
 
   /* ---- firestore primitives ---- */
   enc(v) {
@@ -198,8 +208,12 @@ const Store = {
   async fsReq(path, opts) {
     const o = opts || {};
     const headers = Object.assign({ 'Content-Type': 'application/json' }, o.headers || {});
+    const fresh = async () => { if (AUTH && AUTH.configured) { try { this.token = await AUTH.token(); } catch (e) {} } };
+    await fresh();
     if (this.token) headers.Authorization = 'Bearer ' + this.token;
-    const r = await fetch(this.fsUrl(path) + (o.qs || ''), { method: o.method || 'GET', headers, body: o.body ? JSON.stringify(o.body) : undefined });
+    const call = () => fetch(this.fsUrl(path) + (o.qs || ''), { method: o.method || 'GET', headers, body: o.body ? JSON.stringify(o.body) : undefined });
+    let r = await call();
+    if (r.status === 401) { await fresh(); if (this.token) headers.Authorization = 'Bearer ' + this.token; r = await call(); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
     return j;
@@ -242,14 +256,14 @@ const Store = {
 function seedDemo() {
   if (LS.get('seeded', false)) return;
   const U = {
-    'mohamed@elkasaby.com': { name:'محمد أحمد', role:'gm', lab:'jeddah', password:'demo1234', active:true },
-    'tech@elkasaby.com':    { name:'م. سامي الحربي', role:'tech_manager', lab:'jeddah', password:'demo1234', active:true },
-    'clerk@elkasaby.com':   { name:'أ. عبدالله العمري', role:'sample_clerk', lab:'jeddah', password:'demo1234', active:true },
-    'techlab@elkasaby.com': { name:'أ. يوسف الأنصاري', role:'lab_tech', lab:'jeddah', password:'demo1234', active:true },
-    'site@elkasaby.com':    { name:'أ. ماجد الغامدي', role:'site_tech', lab:'jeddah', password:'demo1234', active:true },
-    'lab@elkasaby.com':     { name:'أ. يوسف الأنصاري', role:'lab_supervisor', lab:'jeddah', password:'demo1234', active:true },
-    'qc@elkasaby.com':      { name:'م. ريم الزهراني', role:'qc_manager', lab:'jeddah', password:'demo1234', active:true },
-    'riyadh@elkasaby.com':  { name:'م. فهد القحطاني', role:'gm', lab:'riyadh', password:'demo1234', active:true }
+    'mohamed@elkasaby.com': { name:'محمد أحمد', role:'gm', lab:'jeddah', active:true },
+    'tech@elkasaby.com':    { name:'م. سامي الحربي', role:'tech_manager', lab:'jeddah', active:true },
+    'clerk@elkasaby.com':   { name:'أ. عبدالله العمري', role:'sample_clerk', lab:'jeddah', active:true },
+    'techlab@elkasaby.com': { name:'أ. يوسف الأنصاري', role:'lab_tech', lab:'jeddah', active:true },
+    'site@elkasaby.com':    { name:'أ. ماجد الغامدي', role:'site_tech', lab:'jeddah', active:true },
+    'lab@elkasaby.com':     { name:'أ. يوسف الأنصاري', role:'lab_supervisor', lab:'jeddah', active:true },
+    'qc@elkasaby.com':      { name:'م. ريم الزهراني', role:'qc_manager', lab:'jeddah', active:true },
+    'riyadh@elkasaby.com':  { name:'م. فهد القحطاني', role:'gm', lab:'riyadh', active:true }
   };
   LS.set('users', U);
   const db = {};
@@ -408,10 +422,10 @@ function layout(active, body, opts) {
   ];
   const side = nav.map(g => '<div class="sb-group">' + g.g + '</div>' + g.items.map(it =>
     '<a class="sb-item ' + (active === it.k ? 'on' : '') + '" href="' + it.h + '"><span class="ic">' + svg(it.i, 16) + '</span><span>' + it.t + '</span></a>').join('')).join('') +
-    '<div class="sb-foot">مساحة العمل: <b>' + esc(o.labName || 'معمل جدة الرئيسي') + '</b><br>' + esc(roleLabel(u)) + ' — بيانات المختبر ده بس</div>';
+    '<div class="sb-foot">' + esc(roleLabel(u)) + '<br>بيانات مختبرك لوحده</div>';
 
   return '<div class="topbar"><div class="mbar"><button class="tbtn" id="navBtn">' + svg('menu', 18) + '</button></div>' +
-    '<div class="brand"><div class="logo">ST</div><div><div class="ttl">' + CFG.labName + ' — النظام الموحد</div><div class="sub">Elkasaby Unified Lab System</div></div></div>' +
+    '<div class="brand"><div class="logo">' + LOGO + '</div><div><div class="ttl">' + CFG.labName + ' — النظام الموحد</div><div class="sub">Elkasaby Unified Lab System</div></div></div>' +
     '<div class="grow"></div><div class="tools">' +
     '<button class="tbtn" id="langBtn"><span class="lbl">English / عربي</span><span class="lbl-s">EN</span></button>' +
     '<div class="userchip"><span class="av">' + esc((u.name || 'م').trim().charAt(0)) + '</span><span>' + esc(u.name || '') + ' · ' + esc(roleLabel(u)) + '</span></div>' +
@@ -433,35 +447,45 @@ function bindChrome() {
   }
 }
 
+const LOGO = '<img class="logoimg" src="img/logo.png" alt="شعار منصة القصبي">';
+
+const GSVG = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true" style="flex:0 0 auto">' +
+  '<path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.6 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.2 17.6 9.5 24 9.5z"/>' +
+  '<path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-2.8-.4-4.1H24v8.1h12.7c-.3 2.1-1.6 5.2-4.6 7.3l7.5 5.8c4.4-4.1 6.9-10.1 6.9-17.1z"/>' +
+  '<path fill="#FBBC05" d="M10.3 28.7c-.5-1.4-.8-2.9-.8-4.7s.3-3.3.8-4.7l-7.8-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.5 10.8l7.8-6.1z"/>' +
+  '<path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.6l-7.5-5.8c-2 1.4-4.7 2.4-7.7 2.4-6.4 0-11.8-3.7-13.7-9.8l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/></svg>';
+
 async function viewLogin() {
-  const labs = ['معمل جدة الرئيسي', 'فرع الرياض'];
   document.getElementById('app').innerHTML =
     '<div class="login"><div class="art">' +
-      '<div class="brand" style="display:flex;align-items:center;gap:10px"><div class="logo" style="width:34px;height:34px;border-radius:9px;background:#fff;color:#2f4b75;display:grid;place-items:center;font-weight:800">ST</div><div><div style="font-weight:800">' + CFG.labName + '</div><div style="font-size:11px;opacity:.75">Elkasaby Unified Lab System</div></div></div>' +
-      '<h1>ادخل مرة واحدة<br>واشتغل في أي قسم</h1>' +
-      '<p>نفس الحساب يفتح قسم التربة والأسفلت والخرسانة والتحميل، ومعاهم سجل العينات والعملاء والمشاريع. كل مختبر يشوف بياناته لوحده.</p>' +
-      '<div class="pts">' +
-        '<div class="pt">' + svg('lock', 15) + '<span>كل مختبر بمساحته ومستخدميه وبياناته — مفيش مختبر يشوف بيانات مختبر تاني.</span></div>' +
-        '<div class="pt">' + svg('list', 15) + '<span>كود تلقائي و QR لكل عينة، ومن السجل تفتح العينة في قسمها.</span></div>' +
-        '<div class="pt">' + svg('chart', 15) + '<span>الأدوار السبعة بتحدد الصفحات والصلاحيات: المدير العام، المدير الفني، مدير الجودة، مشرف المختبر، مسؤول استلام وتسجيل العينات، فني المختبر، فني الموقع.</span></div>' +
+      '<div class="cvr-top">' +
+        '<div class="cvr-logo"><img src="img/logo.png" alt="شعار منصة القصبي"></div>' +
+        '<div class="cvr-wm">' + CFG.labName + '<span>ELKASABY LAB SYSTEM</span></div>' +
       '</div>' +
-      '<div class="labs">' + labs.map(l => '<span class="lab">' + l + '</span>').join('') + '</div>' +
+      '<div class="cvr-mid">' +
+        '<div class="cvr-kick">منصة واحدة لكل الأقسام</div>' +
+        '<div class="cvr-title">النظام الموحد للمختبر</div>' +
+        '<div class="cvr-line">التربة والأسفلت والخرسانة والتحميل، ومعاهم سجل العينات والعملاء — بحساب واحد.</div>' +
+        '<div class="cvr-rule"></div>' +
+      '</div>' +
+      '<div class="cvr-foot"><span>دخول بحساب جوجل</span><span class="dot">·</span><span dir="ltr">Elkasaby Unified Lab System</span></div>' +
     '</div><div class="form"><div class="box">' +
-      '<div class="logo">ST</div><h2>تسجيل الدخول</h2><div class="sub">حساب واحد للنظام — ثم تختار مساحة العمل</div>' +
+      '<div class="logo" style="background:#fff">' + LOGO + '</div><h2>تسجيل الدخول</h2><div class="sub">حساب واحد للنظام — ثم تختار مساحة العمل</div>' +
       '<div class="err" id="err"></div>' +
-      '<label class="f"><span>البريد الإلكتروني</span><input class="in" id="em" type="email" autocomplete="username" value="' + (LIVE ? '' : 'mohamed@elkasaby.com') + '" dir="ltr"></label>' +
-      '<label class="f"><span>كلمة المرور</span><input class="in" id="pw" type="password" autocomplete="current-password" value="' + (LIVE ? '' : 'demo1234') + '" dir="ltr"></label>' +
-      '<button class="btn pri" id="go" style="width:100%;justify-content:center;padding:10px">دخول</button>' +
-      '<div class="note">' + (LIVE ? 'الدخول مربوط بمشروع Firebase الخاص بالنظام.' : 'وضع تجريبي محلي: بيانات تجريبية على الجهاز لحد ما يتركب مشروع Firebase. جرب <b dir="ltr">mohamed@elkasaby.com</b> / <b dir="ltr">demo1234</b>') + '</div>' +
+      '<button class="btn pri" id="go" style="width:100%;justify-content:center;padding:12px;gap:9px">' + GSVG + ' الدخول بحساب جوجل</button>' +
+      '<div class="note">مفيش إيميل ولا كلمة سر. تدخل بحساب جوجل اللي المدير الفني ضاف إيميله، وتاخد دورك على طول. لو إيميلك مش مضاف، اطلب منه يضيفه الأول.</div>' +
     '</div></div></div>';
+  const err = $('#err');
+  const pe = sessionStorage.getItem('elk_login_err');
+  if (pe) { sessionStorage.removeItem('elk_login_err'); err.textContent = pe; err.classList.add('on'); }
   const go = async () => {
-    const em = $('#em').value.trim(), pw = $('#pw').value;
-    const err = $('#err'); err.classList.remove('on');
-    try { await Store.signIn(em, pw); location.hash = '#/home'; }
-    catch (e) { err.textContent = e.message; err.classList.add('on'); }
+    const btn = $('#go'); const old = btn.innerHTML;
+    err.classList.remove('on'); btn.disabled = true; btn.innerHTML = 'جاري الدخول بجوجل...';
+    try { const u = await Store.signInGoogle(); if (u) location.hash = '#/home'; }
+    catch (e) { err.textContent = (e && e.message) || 'فشل تسجيل الدخول'; err.classList.add('on'); }
+    finally { btn.disabled = false; btn.innerHTML = old; }
   };
   $('#go').onclick = go;
-  $('#pw').onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 
 async function loadAll() {
@@ -1121,10 +1145,26 @@ function viewBlocked(pageKey) {
   bindChrome();
 }
 
+/* المستخدمون: في فايربيز lab_users/{email} — كل مختبر بيشوف مستخدميه بس */
+async function loadUsers() {
+  if (!LIVE) return LS.get('users', {}) || {};
+  const d = await Store.get('labs/' + Store.lab + '/users/main');
+  return (d && d.byEmail) || {};
+}
+async function saveUser(email, rec) {
+  email = String(email || '').toLowerCase().trim();
+  const rec2 = { name: rec.name || '', role: rec.role, lab: Store.lab, active: rec.active !== false, pages: rec.pages || [] };
+  if (!LIVE) { const all = LS.get('users', {}) || {}; all[email] = rec2; LS.set('users', all); return; }
+  /* 1) مستند المستخدم اللي الدخول بيقراه  2) فهرس مختبره عشان صفحة المستخدمين */
+  await Store.put('lab_users/' + email, rec2);
+  const all = await loadUsers(); all[email] = rec2;
+  await Store.put('labs/' + Store.lab + '/users/main', { byEmail: all });
+}
+
 async function viewUsers() {
   const L = 'labs/' + Store.lab + '/';
   const settings = (await Store.get(L + 'settings/main')) || { name: Store.lab };
-  const users = LS.get('users', {});
+  const users = await loadUsers();
   const rows = Object.keys(users).map(em => {
     const u = users[em];
     const pages = allowedPages(u);
@@ -1158,9 +1198,9 @@ async function viewUsers() {
     ROLEPERM[r] = cur; await saveRolePerms(); route();
   });
   $$('[data-edit]').forEach(b => b.onclick = () => userModal(b.getAttribute('data-edit'), users));
-  $$('[data-toggle]').forEach(b => b.onclick = () => {
-    const em = b.getAttribute('data-toggle'); const all = LS.get('users', {});
-    all[em].active = all[em].active === false; LS.set('users', all); route();
+  $$('[data-toggle]').forEach(b => b.onclick = async () => {
+    const em = b.getAttribute('data-toggle'); const all = await loadUsers();
+    await saveUser(em, Object.assign({}, all[em], { active: all[em].active === false })); route();
   });
 }
 
@@ -1176,20 +1216,21 @@ function userModal(email, users) {
     '<div class="f"><span style="display:block;font-size:11.5px;font-weight:700;color:#5b6b84;margin-bottom:6px">صفحات إضافية مسموحة</span><div style="display:flex;flex-wrap:wrap;gap:6px">' +
       Object.keys(CFG.pages).map(p => '<label class="chip" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" data-p="' + p + '"' + ((u.pages || []).indexOf(p) >= 0 ? ' checked' : '') + '> ' + esc(CFG.pages[p]) + '</label>').join('') +
     '</div></div>' +
-    '<div class="note">الصفحات الأساسية بتيجي من الدور. اللي تعلّمه هنا بيتزاد عليه للمستخدم ده بس.</div>' +
+    '<div class="note">الصفحات الأساسية بتيجي من الدور. اللي تعلّمه هنا بيتزاد عليه للمستخدم ده بس.<br>مفيش كلمة سر — المستخدم بيدخل بحساب جوجل بنفس الإيميل ده.</div>' +
     '</div><div class="mf"><button class="btn pri" id="uSave">حفظ</button><button class="btn" id="uCancel">إلغاء</button></div></div>';
   document.body.appendChild(veil);
   $('#uCancel').onclick = () => veil.remove();
-  $('#uSave').onclick = () => {
-    const all = LS.get('users', {});
+  $('#uSave').onclick = async () => {
     const em = ($('#uEmail').value || '').trim().toLowerCase();
     if (!em || !$('#uName').value.trim()) { alert('الاسم والبريد مطلوبين'); return; }
+    const all = await loadUsers();
     const extra = $$('[data-p]', veil).filter(c => c.checked).map(c => c.getAttribute('data-p'));
     const rec = Object.assign({}, all[em] || {}, {
       name: $('#uName').value.trim(), role: $('#uRole').value, lab: Store.lab, active: (all[em] || {}).active !== false,
-      pages: extra, password: (all[em] || {}).password || 'demo1234'
+      pages: extra
     });
-    all[em] = rec; LS.set('users', all); veil.remove(); route();
+    try { await saveUser(em, rec); } catch (e) { alert('مش قادر أحفظ المستخدم: ' + e.message); return; }
+    veil.remove(); route();
   };
 }
 
@@ -1198,7 +1239,7 @@ function userModal(email, users) {
 async function viewPerms(params) {
   params = params || new URLSearchParams();
   const settings = (await Store.get('labs/' + Store.lab + '/settings/main')) || { name: Store.lab };
-  const users = LS.get('users', {});
+  const users = await loadUsers();
   const roleKeys = Object.keys(CFG.roles);
   const curRole = params.get('r') || roleKeys[0];
   const curPages = rolePages(curRole);
@@ -1254,13 +1295,13 @@ async function viewPerms(params) {
   $('#uPick').onchange = (e) => { location.hash = '#/perms?r=' + curRole + (e.target.value ? '&u=' + encodeURIComponent(e.target.value) : ''); };
   if (u) {
     $$('[data-up]').forEach(c => c.onchange = () => c.closest('.pgbox').classList.toggle('on', c.checked));
-    $('#saveUser').onclick = () => {
+    $('#saveUser').onclick = async () => {
       const on = $$('[data-up]').filter(c => c.checked).map(c => c.getAttribute('data-up'));
-      const all = LS.get('users', {}); all[curUser].pages = on; LS.set('users', all);
-      $('#rst').textContent = 'تم حفظ صفحات ' + all[curUser].name;
+      await saveUser(curUser, Object.assign({}, users[curUser], { pages: on }));
+      $('#rst').textContent = 'تم حفظ صفحات ' + users[curUser].name;
     };
-    $('#resetUser').onclick = () => {
-      const all = LS.get('users', {}); all[curUser].pages = []; LS.set('users', all); route();
+    $('#resetUser').onclick = async () => {
+      await saveUser(curUser, Object.assign({}, users[curUser], { pages: [] })); route();
     };
   }
 }
@@ -1273,7 +1314,7 @@ async function route() {
   const [path, qs] = h.split('?');
   const params = new URLSearchParams(qs || '');
   if (path === '/login') { viewLogin(); return; }
-  if (!Store.user && !Store.resume()) { location.hash = '#/login'; return; }
+  if (!Store.user && !(await Store.resume())) { location.hash = '#/login'; return; }
   const parts = path.split('/').filter(Boolean);
   if (!Object.keys(ROLEPERM).length && Store.user) await loadRolePerms();
   const pageKey = parts[0] === 'section' ? parts[1] : (parts[0] === 'perms' ? 'users' : (parts[0] === 'report' ? 'samples' : parts[0]));
@@ -1302,10 +1343,21 @@ async function route() {
 }
 
 window.addEventListener('hashchange', route);
-seedDemo();
-Store.resume();
-route();
-ensureSourceDB(() => { seedSourceDemo(); route(); });
+if (!LIVE) seedDemo();
+/* الإقلاع: لو راجع من صفحة جوجل (redirect) نكمّل الدخول، وبعدين نفتح الشاشة */
+(async function boot() {
+  let authErr = null;
+  if (AUTH && AUTH.configured) {
+    try {
+      const back = await AUTH.finishRedirect();
+      if (back) { try { await Store.attachProfile(back.email, back.name); } catch (e) { authErr = e.message; try { AUTH.signOut(); } catch (x) {} } }
+    } catch (e) {}
+  }
+  await Store.resume();
+  if (authErr) sessionStorage.setItem('elk_login_err', authErr);
+  route();
+  ensureSourceDB(() => { seedSourceDemo(); route(); });
+})();
 
 /* إعادة رسم الصفحة الحالية عند تغيير اللغة */
 window.ELK_ONLANG = function () { try { route(); } catch (e) {} };

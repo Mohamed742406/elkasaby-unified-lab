@@ -1,0 +1,126 @@
+خطوتان في الكونسول (المالك فقط) — قبلهم النظام بيدخّل بجوجل لكن هيقول إن القواعد مش منشورة:
+
+١) Firestore → Rules
+   - الصق الكتلة اللي تحت الخط كاملة (فيها match /databases خاصة بيها، ومفيش أسماء دوال متكررة مع القواعد القديمة).
+   - حطها جوه service cloud.firestore { } قبل آخر قوس في الملف — يعني بعد قوس الإغلاق بتاع البلوك الموجود.
+   - متمسحش أي قاعدة قديمة (reports / concrete_reports / profiles / tests / sampleUsers ... إلخ) ومتغيّرش حاجة فيها.
+   - Publish.
+
+٢) Firestore → Data → أنشئ مستند المستخدم الأول:
+   Collection: lab_users
+   Document ID: elkasaby1988@gmail.com
+   الحقول: lab (string) = jeddah   |   role (string) = gm   |   name (string) = محمد أحمد   |   active (boolean) = true
+
+بعد كده: أي حد تاني بتضيفه من داخل النظام (المستخدمون والصلاحيات → مستخدم جديد → الإيميل + الدور)،
+وبيدخل بحساب جوجل بنفس الإيميل وياخد دوره على طول — من غير كلمة سر ولا كود دعوة.
+
+-------------------- انسخ من السطر اللي بعده --------------------
+    match /databases/{uldb}/documents {
+    function ulSigned() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function ulEmail() { return request.auth.token.email.lower(); }
+    function ulMe() { return /databases/$(uldb)/documents/lab_users/$(ulEmail()); }
+    function ulMyDoc() { return get(ulMe()).data; }
+    function ulMyLab() { return ulMyDoc().lab; }
+    function ulMyRole() { return ulMyDoc().role; }
+    function ulMember(lab) { return ulSigned() && exists(ulMe()) && ulMyLab() == lab; }
+    function ulIsTop() { return ulMyRole() == 'gm' || ulMyRole() == 'tech_manager'; }
+
+    /* صلاحيات الصفحات: المدير العام والمدير الفني كل حاجة،
+       وباقي الأدوار حسب شاشة الصلاحيات، والاستثناء الشخصي (pages) يغلب الدور. */
+    function ulRolePerms(lab) {
+      return get(/databases/$(uldb)/documents/labs/$(lab)/roleperm).data.perms;
+    }
+    function ulHasPermsDoc(lab) {
+      return exists(/databases/$(uldb)/documents/labs/$(lab)/roleperm);
+    }
+    function ulHasPage(lab, page) {
+      return ulMember(lab) && (
+        ulIsTop() ||
+        (ulMyDoc().pages != null && page in ulMyDoc().pages) ||
+        (ulHasPermsDoc(lab) && ulMyRole() in ulRolePerms(lab) && page in ulRolePerms(lab)[ulMyRole()])
+      );
+    }
+
+    /* ---------- المستخدمون ---------- */
+    match /lab_users/{userEmail} {
+      allow get: if ulSigned() && (ulEmail() == userEmail || (ulMember(ulMyLab()) && ulIsTop()));
+      allow list: if false;
+      allow create, update: if ulSigned() && ulMember(ulMyLab()) && ulIsTop()
+        && request.resource.data.lab == ulMyLab()
+        && request.resource.data.role in ['gm','tech_manager','qc_manager','lab_supervisor','sample_clerk','lab_tech','site_tech'];
+      allow delete: if ulSigned() && ulMember(ulMyLab()) && ulIsTop()
+        && resource.data.lab == ulMyLab() && userEmail != ulEmail();
+    }
+
+    /* ---------- فهرس مستخدمي المختبر (صفحة المستخدمين) ---------- */
+    match /labs/{lab}/users/{doc} {
+      allow read: if ulMember(lab) && ulIsTop();
+      allow write: if ulMember(lab) && ulIsTop();
+    }
+
+    /* ---------- صلاحيات الأدوار: بتتقرا لكل الأعضاء وبتتكتب للمدير الفني بس ---------- */
+    match /labs/{lab}/roleperm/{doc} {
+      allow read: if ulMember(lab);
+      allow write: if ulMember(lab) && ulIsTop();
+    }
+
+    /* ---------- بيانات المختبر ---------- */
+    match /labs/{lab}/settings/{doc} {
+      allow read: if ulMember(lab);
+      allow write: if ulMember(lab) && ulHasPage(lab, 'settings');
+    }
+
+    match /labs/{lab}/refs/{doc} {
+      allow read: if ulMember(lab);
+      allow write: if ulMember(lab) && ulHasPage(lab, 'settings');
+    }
+
+    match /labs/{lab}/clients/{doc} {
+      allow read: if ulMember(lab) && ulHasPage(lab, 'clients');
+      allow create, update: if ulMember(lab) && ulHasPage(lab, 'clients') && (ulIsTop() || ulMyRole() == 'sample_clerk');
+      allow delete: if ulMember(lab) && ulIsTop();
+    }
+
+    match /labs/{lab}/projects/{doc} {
+      allow read: if ulMember(lab) && ulHasPage(lab, 'clients');
+      allow create, update: if ulMember(lab) && ulHasPage(lab, 'clients')
+        && (ulIsTop() || ulMyRole() in ['sample_clerk','qc_manager']);
+      allow delete: if ulMember(lab) && ulIsTop();
+    }
+
+    /* العينات: مسؤول الاستلام والتسجيل هو اللي بيصدر الكود، والفني بيستلم ويحدّث */
+    match /labs/{lab}/samples/{doc} {
+      allow read: if ulMember(lab) && ulHasPage(lab, 'samples');
+      allow create: if ulMember(lab) && ulHasPage(lab, 'samples')
+        && ulMyRole() in ['sample_clerk','lab_tech','lab_supervisor','qc_manager','tech_manager','gm']
+        && request.resource.data.code is string
+        && request.resource.data.createdAt is string;
+      allow update: if ulMember(lab) && ulHasPage(lab, 'samples')
+        && ulMyRole() in ['sample_clerk','lab_tech','lab_supervisor','qc_manager','tech_manager','gm'];
+      allow delete: if ulMember(lab) && ulIsTop();
+    }
+
+    /* عدادات الأكواد: كل مستخدم يزوّد واحد بس في المرة (منع تخطي الأرقام) */
+    match /labs/{lab}/counters/{doc} {
+      allow read: if ulMember(lab) && ulHasPage(lab, 'samples');
+      allow create: if ulMember(lab) && ulHasPage(lab, 'samples') && request.resource.data.n == 1;
+      allow update: if ulMember(lab) && ulHasPage(lab, 'samples') && request.resource.data.n == resource.data.n + 1;
+      allow delete: if false;
+    }
+
+    /* التقارير: إدخال التقارير مربوط بصفحة سجل العينات + صلاحية قسم المادة */
+    match /labs/{lab}/reports/{doc} {
+      allow read: if ulMember(lab) && ulHasPage(lab, 'samples');
+      allow create, update: if ulMember(lab) && ulHasPage(lab, 'samples')
+        && ulMyRole() in ['lab_tech','lab_supervisor','qc_manager','tech_manager','gm']
+        && (ulHasPage(lab, request.resource.data.material));
+      allow delete: if ulMember(lab) && ulIsTop();
+    }
+
+    /* أي مسار تاني تحت labs ممنوع */
+    match /labs/{lab}/{document=**} {
+      allow read, write: if false;
+    }
+    }
