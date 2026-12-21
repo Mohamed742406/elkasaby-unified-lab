@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark" style="color-scheme: dark;"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ConcreteCraft AI — محرك تصميم الخلطة</title>
+  
+  <script src="assets/cckeys.js"></script><script src="assets/skin.js"></script><link rel="stylesheet" href="assets/app.css"><link rel="stylesheet" href="assets/print-fix.css">
+  
+<style type="text/css">:where(html[dir="ltr"]),:where([data-sonner-toaster][dir="ltr"]){--toast-icon-margin-start: -3px;--toast-icon-margin-end: 4px;--toast-svg-margin-start: -1px;--toast-svg-margin-end: 0px;--toast-button-margin-start: auto;--toast-button-margin-end: 0;--toast-close-button-start: 0;--toast-close-button-end: unset;--toast-close-button-transform: translate(-35%, -35%)}:where(html[dir="rtl"]),:where([data-sonner-toaster][dir="rtl"]){--toast-icon-margin-start: 4px;--toast-icon-margin-end: -3px;--toast-svg-margin-start: 0px;--toast-svg-margin-end: -1px;--toast-button-margin-start: 0;--toast-button-margin-end: auto;--toast-close-button-start: unset;--toast-close-button-end: 0;--toast-close-button-transform: translate(35%, -35%)}:where([data-sonner-toaster]){position:fixed;width:var(--width);font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,Noto Sans,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol,Noto Color Emoji;--gray1: hsl(0, 0%, 99%);--gray2: hsl(0, 0%, 97.3%);--gray3: hsl(0, 0%, 95.1%);--gray4: hsl(0, 0%, 93%);--gray5: hsl(0, 0%, 90.9%);--gray6: hsl(0, 0%, 88.7%);--gray7: hsl(0, 0%, 85.8%);--gray8: hsl(0, 0%, 78%);--gray9: hsl(0, 0%, 56.1%);--gray10: hsl(0, 0%, 52.3%);--gray11: hsl(0, 0%, 43.5%);--gray12: hsl(0, 0%, 9%);--border-radius: 8px;box-sizing:border-box;padding:0;margin:0;list-style:none;outline:none;z-index:999999999;transition:transform .4s ease}:where([data-sonner-toaster][data-lifted="true"]){transform:translateY(-10px)}@media (hover: none) and (pointer: coarse){:where([data-sonner-toaster][data-lifted="true"]){transform:none}}:where([data-sonner-toaster][data-x-position="right"]){right:var(--offset-right)}:where([data-sonner-toaster][data-x-position="left"]){left:var(--offset-left)}:where([data-sonner-toaster][data-x-position="center"]){left:50%;transform:translate(-50%)}:where([data-sonner-toaster][data-y-position="top"]){top:var(--offset-top)}:where([data-sonner-toaster][data-y-position="bottom"]){bottom:var(--offset-bottom)}:where([data-sonner-toast]){--y: translateY(100%);--lift-amount: calc(var(--lift) * var(--gap));z-index:var(--z-index);position:absolute;opacity:0;transform:var(--y);filter:blur(0);touch-action:none;transition:transform .4s,opacity .4s,height .4s,box-shadow .2s;box-sizing:border-box;outline:none;overflow-wrap:anywhere}:where([data-sonner-toast][data-styled="true"]){padding:16px;background:var(--normal-bg);border:1px solid var(--normal-border);color:var(--normal-text);border-radius:var(--border-radius);box-shadow:0 4px 12px #0000001a;width:var(--width);font-size:13px;display:flex;align-items:center;gap:6px}:where([data-sonner-toast]:focus-visible){box-shadow:0 4px 12px #0000001a,0 0 0 2px #0003}:where([data-sonner-toast][data-y-position="top"]){top:0;--y: translateY(-100%);--lift: 1;--lift-amount: calc(1 * var(--gap))}:where([data-sonner-toast][data-y-position="bottom"]){bottom:0;--y: translateY(100%);--lift: -1;--lift-amount: calc(var(--lift) * var(--gap))}:where([data-sonner-toast]) :where([data-description]){font-weight:400;line-height:1.4;color:inherit}:where([data-sonner-toast]) :where([data-title]){font-weight:500;line-height:1.5;color:inherit}:where([data-sonner-toast]) :where([data-icon]){display:flex;height:16px;width:16px;position:relative;justify-content:flex-start;align-items:center;flex-shrink:0;margin-left:var(--toast-icon-margin-start);margin-right:var(--toast-icon-margin-end)}:where([data-sonner-toast][data-promise="true"]) :where([data-icon])>svg{opacity:0;transform:scale(.8);transform-origin:center;animation:sonner-fade-in .3s ease forwards}:where([data-sonner-toast]) :where([data-icon])>*{flex-shrink:0}:where([data-sonner-toast]) :where([data-icon]) svg{margin-left:var(--toast-svg-margin-start);margin-right:var(--toast-svg-margin-end)}:where([data-sonner-toast]) :where([data-content]){display:flex;flex-direction:column;gap:2px}[data-sonner-toast][data-styled=true] [data-button]{border-radius:4px;padding-left:8px;padding-right:8px;height:24px;font-size:12px;color:var(--normal-bg);background:var(--normal-text);margin-left:var(--toast-button-margin-start);margin-right:var(--toast-button-margin-end);border:none;cursor:pointer;outline:none;display:flex;align-items:center;flex-shrink:0;transition:opacity .4s,box-shadow .2s}:where([data-sonner-toast]) :where([data-button]):focus-visible{box-shadow:0 0 0 2px #0006}:where([data-sonner-toast]) :where([data-button]):first-of-type{margin-left:var(--toast-button-margin-start);margin-right:var(--toast-button-margin-end)}:where([data-sonner-toast]) :where([data-cancel]){color:var(--normal-text);background:rgba(0,0,0,.08)}:where([data-sonner-toast][data-theme="dark"]) :where([data-cancel]){background:rgba(255,255,255,.3)}:where([data-sonner-toast]) :where([data-close-button]){position:absolute;left:var(--toast-close-button-start);right:var(--toast-close-button-end);top:0;height:20px;width:20px;display:flex;justify-content:center;align-items:center;padding:0;color:var(--gray12);border:1px solid var(--gray4);transform:var(--toast-close-button-transform);border-radius:50%;cursor:pointer;z-index:1;transition:opacity .1s,background .2s,border-color .2s}[data-sonner-toast] [data-close-button]{background:var(--gray1)}:where([data-sonner-toast]) :where([data-close-button]):focus-visible{box-shadow:0 4px 12px #0000001a,0 0 0 2px #0003}:where([data-sonner-toast]) :where([data-disabled="true"]){cursor:not-allowed}:where([data-sonner-toast]):hover :where([data-close-button]):hover{background:var(--gray2);border-color:var(--gray5)}:where([data-sonner-toast][data-swiping="true"]):before{content:"";position:absolute;left:-50%;right:-50%;height:100%;z-index:-1}:where([data-sonner-toast][data-y-position="top"][data-swiping="true"]):before{bottom:50%;transform:scaleY(3) translateY(50%)}:where([data-sonner-toast][data-y-position="bottom"][data-swiping="true"]):before{top:50%;transform:scaleY(3) translateY(-50%)}:where([data-sonner-toast][data-swiping="false"][data-removed="true"]):before{content:"";position:absolute;inset:0;transform:scaleY(2)}:where([data-sonner-toast]):after{content:"";position:absolute;left:0;height:calc(var(--gap) + 1px);bottom:100%;width:100%}:where([data-sonner-toast][data-mounted="true"]){--y: translateY(0);opacity:1}:where([data-sonner-toast][data-expanded="false"][data-front="false"]){--scale: var(--toasts-before) * .05 + 1;--y: translateY(calc(var(--lift-amount) * var(--toasts-before))) scale(calc(-1 * var(--scale)));height:var(--front-toast-height)}:where([data-sonner-toast])>*{transition:opacity .4s}:where([data-sonner-toast][data-expanded="false"][data-front="false"][data-styled="true"])>*{opacity:0}:where([data-sonner-toast][data-visible="false"]){opacity:0;pointer-events:none}:where([data-sonner-toast][data-mounted="true"][data-expanded="true"]){--y: translateY(calc(var(--lift) * var(--offset)));height:var(--initial-height)}:where([data-sonner-toast][data-removed="true"][data-front="true"][data-swipe-out="false"]){--y: translateY(calc(var(--lift) * -100%));opacity:0}:where([data-sonner-toast][data-removed="true"][data-front="false"][data-swipe-out="false"][data-expanded="true"]){--y: translateY(calc(var(--lift) * var(--offset) + var(--lift) * -100%));opacity:0}:where([data-sonner-toast][data-removed="true"][data-front="false"][data-swipe-out="false"][data-expanded="false"]){--y: translateY(40%);opacity:0;transition:transform .5s,opacity .2s}:where([data-sonner-toast][data-removed="true"][data-front="false"]):before{height:calc(var(--initial-height) + 20%)}[data-sonner-toast][data-swiping=true]{transform:var(--y) translateY(var(--swipe-amount-y, 0px)) translate(var(--swipe-amount-x, 0px));transition:none}[data-sonner-toast][data-swiped=true]{user-select:none}[data-sonner-toast][data-swipe-out=true][data-y-position=bottom],[data-sonner-toast][data-swipe-out=true][data-y-position=top]{animation-duration:.2s;animation-timing-function:ease-out;animation-fill-mode:forwards}[data-sonner-toast][data-swipe-out=true][data-swipe-direction=left]{animation-name:swipe-out-left}[data-sonner-toast][data-swipe-out=true][data-swipe-direction=right]{animation-name:swipe-out-right}[data-sonner-toast][data-swipe-out=true][data-swipe-direction=up]{animation-name:swipe-out-up}[data-sonner-toast][data-swipe-out=true][data-swipe-direction=down]{animation-name:swipe-out-down}@keyframes swipe-out-left{0%{transform:var(--y) translate(var(--swipe-amount-x));opacity:1}to{transform:var(--y) translate(calc(var(--swipe-amount-x) - 100%));opacity:0}}@keyframes swipe-out-right{0%{transform:var(--y) translate(var(--swipe-amount-x));opacity:1}to{transform:var(--y) translate(calc(var(--swipe-amount-x) + 100%));opacity:0}}@keyframes swipe-out-up{0%{transform:var(--y) translateY(var(--swipe-amount-y));opacity:1}to{transform:var(--y) translateY(calc(var(--swipe-amount-y) - 100%));opacity:0}}@keyframes swipe-out-down{0%{transform:var(--y) translateY(var(--swipe-amount-y));opacity:1}to{transform:var(--y) translateY(calc(var(--swipe-amount-y) + 100%));opacity:0}}@media (max-width: 600px){[data-sonner-toaster]{position:fixed;right:var(--mobile-offset-right);left:var(--mobile-offset-left);width:100%}[data-sonner-toaster][dir=rtl]{left:calc(var(--mobile-offset-left) * -1)}[data-sonner-toaster] [data-sonner-toast]{left:0;right:0;width:calc(100% - var(--mobile-offset-left) * 2)}[data-sonner-toaster][data-x-position=left]{left:var(--mobile-offset-left)}[data-sonner-toaster][data-y-position=bottom]{bottom:var(--mobile-offset-bottom)}[data-sonner-toaster][data-y-position=top]{top:var(--mobile-offset-top)}[data-sonner-toaster][data-x-position=center]{left:var(--mobile-offset-left);right:var(--mobile-offset-right);transform:none}}[data-sonner-toaster][data-theme=light]{--normal-bg: #fff;--normal-border: var(--gray4);--normal-text: var(--gray12);--success-bg: hsl(143, 85%, 96%);--success-border: hsl(145, 92%, 91%);--success-text: hsl(140, 100%, 27%);--info-bg: hsl(208, 100%, 97%);--info-border: hsl(221, 91%, 91%);--info-text: hsl(210, 92%, 45%);--warning-bg: hsl(49, 100%, 97%);--warning-border: hsl(49, 91%, 91%);--warning-text: hsl(31, 92%, 45%);--error-bg: hsl(359, 100%, 97%);--error-border: hsl(359, 100%, 94%);--error-text: hsl(360, 100%, 45%)}[data-sonner-toaster][data-theme=light] [data-sonner-toast][data-invert=true]{--normal-bg: #000;--normal-border: hsl(0, 0%, 20%);--normal-text: var(--gray1)}[data-sonner-toaster][data-theme=dark] [data-sonner-toast][data-invert=true]{--normal-bg: #fff;--normal-border: var(--gray3);--normal-text: var(--gray12)}[data-sonner-toaster][data-theme=dark]{--normal-bg: #000;--normal-bg-hover: hsl(0, 0%, 12%);--normal-border: hsl(0, 0%, 20%);--normal-border-hover: hsl(0, 0%, 25%);--normal-text: var(--gray1);--success-bg: hsl(150, 100%, 6%);--success-border: hsl(147, 100%, 12%);--success-text: hsl(150, 86%, 65%);--info-bg: hsl(215, 100%, 6%);--info-border: hsl(223, 100%, 12%);--info-text: hsl(216, 87%, 65%);--warning-bg: hsl(64, 100%, 6%);--warning-border: hsl(60, 100%, 12%);--warning-text: hsl(46, 87%, 65%);--error-bg: hsl(358, 76%, 10%);--error-border: hsl(357, 89%, 16%);--error-text: hsl(358, 100%, 81%)}[data-sonner-toaster][data-theme=dark] [data-sonner-toast] [data-close-button]{background:var(--normal-bg);border-color:var(--normal-border);color:var(--normal-text)}[data-sonner-toaster][data-theme=dark] [data-sonner-toast] [data-close-button]:hover{background:var(--normal-bg-hover);border-color:var(--normal-border-hover)}[data-rich-colors=true][data-sonner-toast][data-type=success],[data-rich-colors=true][data-sonner-toast][data-type=success] [data-close-button]{background:var(--success-bg);border-color:var(--success-border);color:var(--success-text)}[data-rich-colors=true][data-sonner-toast][data-type=info],[data-rich-colors=true][data-sonner-toast][data-type=info] [data-close-button]{background:var(--info-bg);border-color:var(--info-border);color:var(--info-text)}[data-rich-colors=true][data-sonner-toast][data-type=warning],[data-rich-colors=true][data-sonner-toast][data-type=warning] [data-close-button]{background:var(--warning-bg);border-color:var(--warning-border);color:var(--warning-text)}[data-rich-colors=true][data-sonner-toast][data-type=error],[data-rich-colors=true][data-sonner-toast][data-type=error] [data-close-button]{background:var(--error-bg);border-color:var(--error-border);color:var(--error-text)}.sonner-loading-wrapper{--size: 16px;height:var(--size);width:var(--size);position:absolute;inset:0;z-index:10}.sonner-loading-wrapper[data-visible=false]{transform-origin:center;animation:sonner-fade-out .2s ease forwards}.sonner-spinner{position:relative;top:50%;left:50%;height:var(--size);width:var(--size)}.sonner-loading-bar{animation:sonner-spin 1.2s linear infinite;background:var(--gray11);border-radius:6px;height:8%;left:-10%;position:absolute;top:-3.9%;width:24%}.sonner-loading-bar:nth-child(1){animation-delay:-1.2s;transform:rotate(.0001deg) translate(146%)}.sonner-loading-bar:nth-child(2){animation-delay:-1.1s;transform:rotate(30deg) translate(146%)}.sonner-loading-bar:nth-child(3){animation-delay:-1s;transform:rotate(60deg) translate(146%)}.sonner-loading-bar:nth-child(4){animation-delay:-.9s;transform:rotate(90deg) translate(146%)}.sonner-loading-bar:nth-child(5){animation-delay:-.8s;transform:rotate(120deg) translate(146%)}.sonner-loading-bar:nth-child(6){animation-delay:-.7s;transform:rotate(150deg) translate(146%)}.sonner-loading-bar:nth-child(7){animation-delay:-.6s;transform:rotate(180deg) translate(146%)}.sonner-loading-bar:nth-child(8){animation-delay:-.5s;transform:rotate(210deg) translate(146%)}.sonner-loading-bar:nth-child(9){animation-delay:-.4s;transform:rotate(240deg) translate(146%)}.sonner-loading-bar:nth-child(10){animation-delay:-.3s;transform:rotate(270deg) translate(146%)}.sonner-loading-bar:nth-child(11){animation-delay:-.2s;transform:rotate(300deg) translate(146%)}.sonner-loading-bar:nth-child(12){animation-delay:-.1s;transform:rotate(330deg) translate(146%)}@keyframes sonner-fade-in{0%{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}@keyframes sonner-fade-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.8)}}@keyframes sonner-spin{0%{opacity:1}to{opacity:.15}}@media (prefers-reduced-motion){[data-sonner-toast],[data-sonner-toast]>*,.sonner-loading-bar{transition:none!important;animation:none!important}}.sonner-loader{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);transform-origin:center;transition:opacity .2s,transform .2s}.sonner-loader[data-visible=false]{opacity:0;transform:scale(.8) translate(-50%,-50%)}
+</style><style>
+:root{--navy:#1e3a5f;--bg:#eef1f6;--card:#fff;--line:#e2e8f0;--txt:#1f2937;--mut:#6b7280;--gr:#16a34a}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 "Segoe UI",system-ui,sans-serif}header h1{margin:0;font-size:16px}
+main{padding:12px;max-width:1000px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.card h2{margin:0 0 4px;font-size:14.5px;color:var(--navy)}
+.card .sub{font-size:11.5px;color:var(--mut);margin-bottom:10px}
+label{display:block;font-size:12px;color:#374151;margin:8px 0 3px}
+input,select{width:100%;padding:8px 9px;border:1px solid #cbd5e1;border-radius:8px;font:14px inherit;background:#fff}
+.grid{display:grid;grid-template-columns:1fr;gap:8px}
+@media(min-width:700px){.grid.c2{grid-template-columns:1fr 1fr}.grid.c3{grid-template-columns:1fr 1fr 1fr}.grid.c4{grid-template-columns:1fr 1fr 1fr 1fr}}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+th{background:#f1f5f9;color:#334155;padding:6px;text-align:right;font-weight:700;white-space:nowrap}
+td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
+.tw{overflow-x:auto}
+.src{display:inline-block;font-size:10.5px;background:#eef6ff;color:#1e3a5f;border:1px solid #cfe3ff;border-radius:999px;padding:1px 7px;white-space:nowrap}
+.val{font-weight:800;font-size:15px}
+.mut{color:var(--mut);font-size:11.5px}
+.note{background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12;border-radius:10px;padding:9px 10px;font-size:12px;margin-top:8px}
+.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d;border-radius:10px;padding:9px 10px;font-size:12px;margin-top:8px}
+.bad{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d;border-radius:10px;padding:9px 10px;font-size:12px;margin-top:8px}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:9px;padding:9px 14px;font:700 13px inherit;cursor:pointer}
+.btn.g{background:var(--gr)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.pill{background:#e2e8f0;color:#334155;border-radius:999px;padding:2px 9px;font-size:11px}
+tr.win td{background:#f0fdf4;font-weight:700}
+
+/* Keep the market cell compact, and stack just this catalog on narrow phones. */
+#prods .prod-country{width:1%;white-space:nowrap;text-align:center}
+#prods tbody tr td:first-child{font-weight:750;unicode-bidi:isolate}
+#prods th{color:#334155}html.dark #prods th{color:#e2e8f0}
+@media(max-width:640px){
+ #prods{display:block;width:100%;text-align:start}
+ #prods thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ #prods tbody{display:grid;gap:8px}
+ #prods tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:9px;padding:8px;border:1px solid #526277;border-radius:8px}
+ #prods tbody td{grid-column:1/-1;display:block;width:auto;min-width:0;padding:4px 0;border:0;overflow-wrap:anywhere}
+ #prods tbody td:first-child{grid-row:1;grid-column:1;align-self:start;text-align:start;font-size:13px}
+ #prods tbody td.prod-country{grid-row:1;grid-column:2;width:auto;justify-self:end;font-size:12px;font-weight:800}
+ #prods tbody td.prod-country:not(:empty)::before{content:'البلد: ';font-weight:500}
+ #prods tbody td:nth-child(6){grid-column:1}
+ #prods tbody td:nth-child(6)::before{content:'سعر الوحدة (إدخال)';display:block;font-size:11px}
+ #prods tbody td:nth-child(7){grid-column:2;align-self:end}
+ #prods tbody td:nth-child(7) a{display:inline-flex;align-items:center;min-height:44px}
+}
+</style></head>
+<body>
+  <div id="root"><div role="region" aria-label="Notifications (F8)" tabindex="-1" style="pointer-events: none;"><ol tabindex="-1" class="fixed top-0 z-[100] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]"></ol></div><section aria-label="Notifications alt+T" tabindex="-1" aria-live="polite" aria-relevant="additions text" aria-atomic="false"></section><button class="fixed top-4 left-4 z-50 p-2.5 rounded-full glass-card-elevated
+                 hover:ring-2 hover:ring-primary/30 transition-all" aria-label="تبديل الوضع" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun w-4 h-4 text-accent"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></button><div class="min-h-screen bg-background" dir="rtl"><header class="sticky top-0 z-50 border-b border-border/60 bg-background/80 backdrop-blur-md" style="opacity: 1; transform: none;"><div class="max-w-5xl mx-auto px-4 flex items-center justify-between h-14"><div class="flex items-center gap-2"><div class="relative"><button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold
+                     text-foreground hover:bg-muted/50 transition-all duration-200 border border-border/50"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text w-3.5 h-3.5"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg><span>ملف</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down w-3 h-3 transition-transform"><path d="m6 9 6 6 6-6"></path></svg></button></div><button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold
+                   text-foreground hover:bg-muted/50 transition-all duration-200 border border-border/50"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-dollar-sign w-3.5 h-3.5"><line x1="12" x2="12" y1="2" y2="22"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg><span class="hidden sm:inline">التكلفة</span></button><button class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold
+                   text-foreground hover:bg-muted/50 transition-all duration-200 border border-border/50" title="Print Settings"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-printer w-3.5 h-3.5"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"></path><rect x="6" y="14" width="12" height="8" rx="1"></rect></svg></button><button class="flex items-center gap-2 hover:opacity-80 transition-opacity"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-flask-conical w-5 h-5 text-primary"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"></path><path d="M8.5 2h7"></path><path d="M7 16h10"></path></svg><span class="font-black text-sm text-foreground">ConcreteCraft</span><span class="text-[10px] font-mono text-muted-foreground hidden sm:inline">AI · ECP 203-2025 + ACI 211.1</span></button></div><nav class="flex items-center gap-1"><button class="relative flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200
+                    text-muted-foreground hover:text-foreground hover:bg-muted/50"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield w-3.5 h-3.5"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg><span class="hidden sm:inline">اختبارات المواد</span><span class="tab-dot tab-dot--empty"></span></button><button class="relative flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200
+                    bg-primary text-primary-foreground shadow-md"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calculator w-3.5 h-3.5"><rect width="16" height="20" x="4" y="2" rx="2"></rect><line x1="8" x2="16" y1="6" y2="6"></line><line x1="16" x2="16" y1="14" y2="18"></line><path d="M16 10h.01"></path><path d="M12 10h.01"></path><path d="M8 10h.01"></path><path d="M12 14h.01"></path><path d="M8 14h.01"></path><path d="M12 18h.01"></path><path d="M8 18h.01"></path></svg><span class="hidden sm:inline">تصميم الخلطة</span><span class="tab-dot tab-dot--part"></span></button><button class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all duration-200"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chart-column w-3.5 h-3.5"><path d="M3 3v16a2 2 0 0 0 2 2h16"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg><span class="hidden sm:inline">لوحة التحكم</span></button></nav></div></header><main class="max-w-5xl mx-auto px-4 py-6" dir="rtl"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px"><h1 style="font-size:20px;margin:0;color:#1e3a5f">محرك تصميم الخلطة الاقتصادي</h1><button class="btn" id="unit" style="border:1px solid #1e3a5f;background:#1e3a5f;color:#fff;border-radius:8px;padding:6px 12px">الوحدات: SI متري</button></div><div id="engbody">
+
+<div class="card" id="sec1">
+  <h2>1) مدخلات التحليل والمقاومة</h2>
+  <div class="sub">المقاومة: ACI 211.1-22 جدول 4.7.4.1 / 4.7.4.4 صفحة 10. فئات التعرض: جدول 4.7.3a و4.7.3b صفحة 8–9. الركام: ASTM C33 جدول 1 صفحة 23 وجدول 3 صفحة 37–38.</div>
+  <div class="grid c4">
+    <div><label id="fc-lab">مقاومة العقد f'c (MPa)</label><input id="fc" inputmode="decimal" placeholder="من العقد"></div>
+    <div><label>طريقة f'cr</label><select id="mode"><option value="nodata">بدون بيانات — جدول 4.7.4.1</option><option value="sd">بانحراف معياري — جدول 4.7.4.4</option></select></div>
+    <div><label id="sd-lab">الانحراف المعياري s (MPa)</label><input id="sd" inputmode="decimal" placeholder="من نتائج الموقع"></div>
+    <div><label>فئة التعرض</label><select id="exp">
+      <option value="none" selected>بدون — مفيش حد إضافي</option>
+      <option value="S1">S1 كبريتات — 0.50</option><option value="S2">S2 كبريتات — 0.45</option>
+      <option value="S3a">S3 (خيار 1) — 0.45</option><option value="S3b">S3 (خيار 2) — 0.40</option>
+      <option value="F1">F1 تجمد وذوبان — 0.55</option><option value="F2">F2 — 0.45</option>
+      <option value="F3">F3 — 0.40</option><option value="F3p">F3 خرسانة بسيطة — 0.45</option>
+    </select></div>
+  </div>
+  <div class="grid c4">
+    <div><label>مصدر تحليل الركام</label><select id="src"><option value="tests" selected>من صفحات الاختبارات (C136 / C127 / C128)</option><option value="file">ملف مرفوع (CSV)</option></select></div>
+    <div><label>مقاس الركام الخشن (رقم C33)</label><select id="csize">
+      <option value="57" selected>57 (25–4.75)</option><option value="67">67 (19–4.75)</option><option value="7">7 (12.5–4.75)</option>
+      <option value="6">6 (19–9.5)</option><option value="56">56 (25–9.5)</option><option value="5">5 (25–12.5)</option>
+      <option value="4">4 (37.5–19)</option><option value="8">8 (9.5–2.36)</option>
+    </select></div>
+    <div><label>معامل نعومة الرمل FM (C136)</label><input id="fm" inputmode="decimal" placeholder="من C136"></div>
+    <div><label>الهبوط المطلوب (بوصة)</label><select id="sl">
+      <option value="1 to 2">1–2</option><option value="3 to 4" selected>3–4</option><option value="5 to 6">5–6</option><option value="6 to 7">6–7</option>
+    </select></div>
+  </div>
+  <div id="filebox" style="display:none">
+    <div class="grid c2">
+      <div><label>ملف تحليل الركام (CSV: sieve,percent_passing)</label><input type="file" id="csv" accept=".csv,.txt"></div>
+      <div><label>&nbsp;</label><div class="pill" style="display:block;padding:8px 10px" id="csvmsg">مفيش ملف</div></div>
+    </div>
+  </div>
+  <div class="tw"><table><tbody>
+    <tr><td>f'c</td><td class="val" id="fcpsi">—</td><td><span class="src" id="fc-unit">إدخال المستخدم (MPa)</span></td></tr>
+    <tr><td>f'cr المطلوبة</td><td class="val" id="fcr">—</td><td><span class="src" id="fcr-src">جدول 4.7.4.1 ص 10 — تحويل × 0.006895 إلى MPa</span></td></tr>
+    <tr><td>حد w/cm من التعرض</td><td class="val" id="explim">—</td><td><span class="src">جدول 4.7.3a/4.7.3b ص 8–9</span></td></tr>
+    <tr><td>حد أدنى f'c من التعرض</td><td class="val" id="expfc">—</td><td><span class="src">جدول 4.7.3a/4.7.3b ص 8–9</span></td></tr>
+    <tr><td>معامل النعومة FM</td><td class="val" id="fmout">—</td><td><span class="src">ASTM C33 §6.2 ص 23 (2.3–3.1)</span></td></tr>
+    <tr><td>أكبر مقاس ركام</td><td class="val" id="nmas">—</td><td><span class="src">ASTM C33 جدول 3 ص 37–38</span></td></tr>
+  </tbody></table></div>
+  <div id="inote"></div>
+</div>
+
+<div class="card" id="sec2b">
+  <h2>2) تدرج كل ركام + التدرج المجمع مقابل ASTM C33</h2>
+  <div class="sub">التدرج بيتسحب من تبويب كل نوع ركام. الفحص على كل نوع لوحده زي ما المواصفة بتقول: الخشن على جدول 3 صفحة 37–38، والناعم على جدول 1 صفحة 23. والتدرج المجمع بيتعرض للمراجعة.</div>
+  <div class="grid c4">
+    <div><label>مصدر 1</label><select id="t1"><option value="coarse" selected>خشن</option><option value="fine">ناعم (رمل)</option></select></div>
+    <div><label>مصدر 2</label><select id="t2"><option value="coarse" selected>خشن</option><option value="fine">ناعم (رمل)</option></select></div>
+    <div><label>مصدر 3</label><select id="t3"><option value="none" selected>مفيش</option><option value="coarse">خشن</option><option value="fine">ناعم (رمل)</option></select></div>
+    <div><label>مقاس الخشن (C33)</label><select id="csize2"><option value="57" selected>57 (25–4.75)</option><option value="67">67 (19–4.75)</option><option value="7">7 (12.5–4.75)</option><option value="6">6 (19–9.5)</option><option value="56">56 (25–9.5)</option><option value="5">5 (25–12.5)</option><option value="4">4 (37.5–19)</option><option value="8">8 (9.5–2.36)</option></select></div>
+  </div>
+  <div class="grid c4">
+    <div><label>نسبة مصدر 1 %</label><input id="q1" inputmode="decimal" value="55"></div>
+    <div><label>نسبة مصدر 2 %</label><input id="q2" inputmode="decimal" value="45"></div>
+    <div><label>نسبة مصدر 3 %</label><input id="q3" inputmode="decimal" value="0"></div>
+    <div><label>&nbsp;</label><button class="btn" id="opt" style="width:100%">اقترح نسب داخل الحدود</button></div>
+  </div>
+  <div class="tw"><table id="grd"><thead><tr><th>المنخل مم</th><th>حد أدنى</th><th>حد أقصى</th><th>مصدر 1</th><th>مصدر 2</th><th>مصدر 3</th><th>الخشن المجمع</th><th>الناعم</th><th>الحكم</th></tr></thead><tbody></tbody></table></div>
+  <div id="grdout"></div>
+</div>
+
+<div class="card" id="sec2">
+  <h2>3) المنتجات المتاحة وأسعارها</h2>
+  <div class="sub">كل منتج وجرعته ومطابقته من الداتا شيت، واللينك جنبه. <b>خانات السعر فاضية — التكلفة بتتحسب بعد ما تحط أسعارك.</b> الداتا شيتات مفيش فيها نسبة توفير مية ولا معامل كفاءة مقاومة، فالمحرك بياخد تخفيض الماء من جدول ACI 211.1-22 5.3.3.1 ص 15 حسب نوع ASTM، والمقاومة على إجمالي المواد الأسمنتية.</div>
+  <div class="tw"><table id="prods"><thead><tr><th>المنتج</th><th>النوع</th><th>الجرعة من الداتا شيت</th><th>ASTM</th><th scope="col" class="prod-country">البلد</th><th>سعر الوحدة (إدخال)</th><th>اللينك</th></tr></thead><tbody></tbody></table></div>
+  <div class="grid c4" style="margin-top:10px">
+    <div><label>أقصى إحلال مسموح % (مواصفة المشروع)</label><input id="pmax" inputmode="decimal" placeholder="من المواصفة"></div>
+    <div><label>معامل الكفاءة k (من خلطاتك)</label><input id="kfac" inputmode="decimal" placeholder="0 = بدون رصيد"></div>
+    <div><label>سعر الأسمنت / كجم</label><input id="pc" inputmode="decimal" placeholder="سعر الكجم"></div>
+    <div><label>الأسعار</label><div class="pill" style="display:block;padding:8px 10px">فاضية لحد ما تدخلها</div></div>
+  </div>
+</div>
+
+<div class="card" id="sec3">
+  <h2>4) الخلطة الاقتصادية — قرار المحرك</h2>
+  <div class="sub">المحرك بيجرب كل تركيبة (نوع ملدن × نوع إضافة معدنية × نسبة إحلال) ويحسب الماء وw/cm والمواد الأسمنتية والأسمنت والتكلفة، ويرتب بالتكلفة. كل رقم جنبه مصدره.</div>
+  <div id="win"></div>
+  <div class="tw"><table id="opts"><thead><tr>
+    <th>المولد</th><th>الإضافة المعدنية</th><th>إحلال %</th><th id="h-w">ماء كجم/م³</th><th>w/cm</th><th id="h-tot">مواد أسمنتية كجم/م³</th><th id="h-cem">أسمنت كجم/م³</th><th id="h-scm">معدنية كجم/م³</th><th id="h-cost">تكلفة ج.م/م³</th><th>توفير أسمنت</th><th style="white-space:nowrap">القرار</th>
+  </tr></thead><tbody></tbody></table></div>
+  <div id="engnote"></div>
+</div>
+
+<div class="card" id="sec4">
+  <h2>5) تبرير كل قرار في الخلطة المختارة</h2>
+  <div class="tw"><table><thead><tr><th style="white-space:nowrap">القرار</th><th>القيمة</th><th>ليه</th><th>المصدر</th></tr></thead><tbody id="why"></tbody></table></div>
+  <div class="row"><button class="btn g" id="prt">طباعة / PDF</button></div>
+</div>
+
+</div><div class="card" id="pullcard">
+  <h2>اسحب البيانات من المنصة</h2>
+  <div class="sub">البيانات بتتكتب مرة واحدة في المنصة، والصفحة دي بتقراها من مكانها. الإدخال اليدوي باقي كبديل.</div>
+  <div class="row">
+    <button class="btn" id="pullbtn">اسحب من المنصة</button>
+    <span class="pill" id="pullsrc">لسه ما اتسحبش حاجة</span>
+  </div>
+  <div id="pullout"></div>
+</div>
+<script>
+(function(){
+ function key(k){
+  try{if(window.CCk)return CCk.g(k)}catch(e){}
+  try{var p=(location.pathname.split('/').filter(function(x){return x})[0]||'').toLowerCase().replace(/[^a-z0-9-]/g,'');
+   return localStorage.getItem('cc-'+p+'-'+k.replace(/^cc-/,''))||localStorage.getItem(k)}catch(e){return null}
+ }
+ function j(k){try{return JSON.parse(key(k)||'null')}catch(e){return null}}
+ window.__pull=function(){
+  var lines=[];
+  var g=j('cc-c136');
+  if(g&&g.std&&g.std.length){
+   var n=g.std.filter(function(d){return d&&d.cum&&d.cum.length}).length;
+   lines.push('تدرج الركام: صفحة التحليل المنخلي C136 — '+n+' نوع ركام، آخر تحديث '+(g.at?new Date(g.at).toLocaleDateString('ar-EG'):'—'));
+   if(typeof window.applyGrading==='function'){window.applyGrading(g);lines.push('اتسحب التدرج لجدول المناخل.')}
+  } else lines.push('مفيش تدرج محفوظ في صفحة C136.');
+  var c=j('cc-c39')||j('cc-cubes');
+  if(c&&c.rows&&c.rows.length){
+   lines.push('نتايج المكعبات: صفحة مقاومة الانضغاط C39 — '+c.rows.length+' عينة، آخر تحديث '+(c.at?new Date(c.at).toLocaleDateString('ar-EG'):'—'));
+   if(typeof window.applyCubes==='function'){var k2=window.applyCubes(c);lines.push('اتسحب '+k2+' نتيجة للجدول.')}
+  } else lines.push('مفيش نتايج مكعبات محفوظة في صفحة C39.');
+  document.getElementById('pullsrc').textContent='آخر سحب: '+new Date().toLocaleTimeString('ar-EG');
+  document.getElementById('pullout').innerHTML=lines.map(function(l){return '<div class="note">'+l+'</div>'}).join('');
+ };
+ document.getElementById('pullbtn').onclick=function(){window.__pull()};
+})();
+</script>
+<script>
+function n(id){var e=document.getElementById(id);var v=e?String(e.value||''):'';v=v.replace(/[٠-٩]/g,function(c){return c.charCodeAt(0)-1632}).replace(',','.').trim();var x=parseFloat(v);return isFinite(x)?x:NaN}
+function f(x,d){return isNaN(x)?'—':(Math.round(x*Math.pow(10,d||0))/Math.pow(10,d||0)).toLocaleString('en-US')}
+var LB=0.5933, PSI=145.038, US=false;
+function W(vlb){return US?(f(vlb,0)+' lb/yd³'):(f(vlb*LB,0)+' كجم/م³')}
+function W1(vlb){return US?(f(vlb,1)+' lb/yd³'):(f(vlb*LB,1)+' كجم/م³')}
+function S(vpsi){return US?(f(vpsi,0)+' psi'):(f(vpsi/PSI,1)+' MPa')}
+function C(v){if(isNaN(v))return '—';return US?(f(v/1.3079,2)+' ج.م/yd³'):(f(v,2)+' ج.م/م³')}
+function GSLAB(mm){return US?(f(mm/25.4,3).replace(/\.?0+$/,'')+'"'):(mm+' مم')}
+var SL=['1 to 2','3 to 4','5 to 6','6 to 7'];
+var NM=['3/8','1/2','3/4','1','1-1/2','2','3'];
+var WNA=[[350,335,315,300,275,260,220],[385,365,340,325,300,285,245],[400,375,350,330,305,290,255],[410,385,360,340,315,300,270]];
+var WA =[[305,295,280,270,250,240,205],[340,325,305,295,275,265,225],[355,335,315,300,280,270,240],[365,345,325,310,290,280,260]];
+var WC=[[7000,0.34,0.33],[6000,0.41,0.33],[5000,0.48,0.40],[4000,0.57,0.48],[3000,0.68,0.59],[2000,0.82,0.74]];
+var EXP={none:[null,null],S1:[0.50,4000],S2:[0.45,4500],S3a:[0.45,4500],S3b:[0.40,5000],F1:[0.55,3500],F2:[0.45,4500],F3:[0.40,5000],F3p:[0.45,4500]};
+var F3CAP={fa:25,sl:50,sf:10};
+var NMMAP={'57':'3/4','67':'3/4','7':'1/2','6':'3/4','56':'1','5':'1','4':'1-1/2','8':'3/8'};
+function fcr(){
+ var fc0=n('fc'), fc=US?fc0/PSI:fc0; if(isNaN(fc0))return NaN;
+ var fcpsi=fc*PSI; document.getElementById('fcpsi').textContent=US?f(fc*PSI,0)+' psi':f(fc,1)+' MPa';
+ var out,src;
+ if(document.getElementById('mode').value==='nodata'){
+   out=fcpsi<3000?fcpsi+1000:(fcpsi<=5000?fcpsi+1200:1.1*fcpsi+700); src='جدول 4.7.4.1 ص 10 — تحويل الوحدات × '+(US?'145.038 إلى psi':'0.006895 إلى MPa');
+ }else{
+   var s0=n('sd'), s=US?s0:s0*PSI; if(isNaN(s)||s<=0){document.getElementById('fcr').textContent='—';return NaN}
+   out=fcpsi<=5000?Math.max(fcpsi+1.34*s,fcpsi+2.33*s-500):Math.max(fcpsi+1.34*s,0.90*fcpsi+2.33*s); src='جدول 4.7.4.4 ص 10 — تحويل الوحدات × '+(US?'145.038 إلى psi':'0.006895 إلى MPa');
+ }
+ document.getElementById('fcr').textContent=S(out);
+ document.getElementById('fcr-src').textContent=src;
+ return out;
+}
+function inputs(){
+ var fc0=n('fc'), fc=US?fc0/PSI:fc0, fcrpsi=fcr();
+ var e=EXP[document.getElementById('exp').value];
+ document.getElementById('explim').textContent=e[0]==null?'مفيش حد':f(e[0],2);
+ document.getElementById('expfc').textContent=e[1]==null?'مفيش حد':S(e[1]);
+ var fm=n('fm');
+ document.getElementById('fmout').textContent=isNaN(fm)?'—':f(fm,2);
+ var cs=document.getElementById('csize').value;
+ document.getElementById('nmas').textContent=NMMAP[cs]+' بوصة';
+ var msgs=[];
+ if(!isNaN(fm)&&(fm<2.3||fm>3.1))msgs.push('FM برّه 2.3–3.1 (ASTM C33 §6.2 ص 23) — الرمل مش مطابق.');
+ if(e[1]!=null&&!isNaN(fc)&&fc*PSI<e[1])msgs.push('f\'c أقل من الحد الأدنى لفئة التعرض ('+S(e[1])+') — لازم ترفع المقاومة.');
+ document.getElementById('inote').innerHTML=msgs.length?'<div class="bad">'+msgs.join(' ')+'</div>':'<div class="ok">المدخلات متوافقة مع الحدود المستخرجة من الملفات.</div>';
+ return {fc:fc,fcr:fcrpsi,exp:e,fm:fm,cs:cs};
+}
+var CAT=[
+ {id:'plastiment100',n:'Sika Plastiment-100',t:'ملدن عادي WRA',cls:'wra',dose:[0.2,1.0],basis:'%cm',astm:'ASTM C494 Type A',country:'السعودية',link:'https://gcc.sika.com/dms/getdocument.get/c2ea2a11-5d5b-4993-8b55-b8f2c033a830/sika_plastiment_-100.pdf'},
+ {id:'plastimentR',n:'Sika Plastiment-R',t:'ملدن عادي WRA',cls:'wra',dose:[0.2,0.8],basis:'%cm',astm:'ASTM C494 Type D',country:'مصر',link:'https://egy.sika.com/dms/getdocument.get/586a45a5-fc95-3b1b-9760-4e3cc0861399/plastiment%20-R.pdf'},
+ {id:'vcgl3189',n:'Sika ViscoCrete GL 3189 SA',t:'ملدن فائق HRWRA',cls:'hrwra',dose:[0.4,2.1],basis:'L100',astm:'ASTM C494 Type F&G',country:'السعودية',link:'https://gcc.sika.com/dms/getdocument.get/a8353b97-5460-46b3-a6f9-5650efd046c7_gcc/pds-sika-viscocretegl3189sa.pdf'},
+ {id:'vcsky3888',n:'Sika ViscoCrete SKY 3888',t:'ملدن فائق HRWRA',cls:'hrwra',dose:[0.5,4.0],basis:'L100',astm:'ASTM C494 Type G',country:'مصر',link:'https://egy.sika.com/dms/getdocument.get/f8b806e6-0d99-4389-8973-0f5c07924c5a/sika-viscocrete-sky3888.pdf'},
+ {id:'sikament850',n:'Sikament-850 SA',t:'ملدن فائق (نفثالين)',cls:'hrwra',dose:[0.5,2.5],basis:'%cm',astm:'ASTM C494 Type A/F/G',country:'السعودية',link:'https://gcc.sika.com/dms/getdocument.get/85bd2e0f-b929-4e9d-872d-17a003d1bc6b_gcc/pds-sikament-850sa.pdf'},
+ {id:'proash',n:'Proash',t:'رماد متطاير Class F',cls:'fa',dose:[5,20],basis:'%cm',astm:'ASTM C618',country:'مصر',link:'https://www.prokemsc.com/_files/ugd/7be0ea_eb93a0382cc84bf08417d2dd639df1a2.pdf'},
+ {id:'sikafa',n:'Sika Fly Ash',t:'رماد متطاير',cls:'fa',dose:[25,35],basis:'%cm',astm:'لا يذكر',country:'مصر',link:'https://egy.sika.com/content/dam/dms/eg01/e/Sika%20Fly%20Ash.pdf'},
+ {id:'greenblast',n:'GreenBlast S100',t:'خبث أرضي GGBFS',cls:'sl',dose:[20,70],basis:'%cm',astm:'ASTM C989',country:'السعودية',link:'https://igreen.sa/Data_Sheet/Green_Blast_S100/Green_Blast_S100.pdf'},
+ {id:'sikafume100',n:'SikaFume SF 100',t:'غبار سيليكا',cls:'sf',dose:[5,15],basis:'%cm',astm:'ASTM C1240',country:'السعودية',link:'https://gcc.sika.com/dms/getdocument.get/478bcd1f-680f-495a-adec-b004b4d29d9b_gcc/pds-sikafume-sf-100.pdf'},
+ {id:'xms920',n:'X-Mix MS920D',t:'غبار سيليكا',cls:'sf',dose:[5,12],basis:'%cm',astm:'ASTM C1240',country:'مصر',link:'https://api.ncc.com.eg/uploads/products/MS-920-D-1777627271155-uqrkstycgef.pdf'},
+ {id:'sikafumehr',n:'Sika Fume HR',t:'غبار سيليكا',cls:'sf',dose:[2,10],basis:'%cm',astm:'لا يذكر',country:'مصر',link:'https://egy.sika.com/dam/dms/eg01/e/Sika%20Fume%20HR.pdf'},
+ {id:'mk828',n:'MasterLife MK 828',t:'ميتاكاولين',cls:'sf',dose:[5,15],basis:'%cm',astm:'ASTM C618 Class N',country:null,link:'https://assets.ctfassets.net/ctspkgm1yw3s/5weOo8jdnfhVAY6h0wNOek/1a93997919db3974c75e50187f3f409e/MasterLife_MK_828_Data_Sheet.pdf'}
+];
+var PRICE={};
+function buildProds(){
+ var tb=document.querySelector('#prods tbody');
+ tb.innerHTML=CAT.map(function(c){
+  var def='';
+  PRICE[c.id]=NaN;
+  var dose='<bdi dir="ltr">'+c.dose[0]+'–'+c.dose[1]+(c.basis==='%cm'?'%</bdi> من وزن المواد الأسمنتية':'</bdi> لتر/100 كجم مواد أسمنتية');
+  return '<tr><td>'+c.n+'</td><td>'+c.t+'</td><td>'+dose+'</td><td>'+c.astm+'</td><td class="prod-country">'+(c.country||'')+'</td>'
+  +'<td><input data-price="'+c.id+'" inputmode="decimal" placeholder="—" style="min-width:80px"></td>'
+  +'<td><a href="'+c.link+'" target="_blank" style="font-size:11px">داتا شيت</a></td></tr>';
+ }).join('');
+}
+function priceOf(id){var e=document.querySelector('[data-price="'+id+'"]');if(!e||String(e.value).trim()==='')return NaN;var v=parseFloat(String(e.value).replace(',','.'));return isFinite(v)?v:NaN}
+function engine(){
+ var I=inputs();
+ if(isNaN(I.fcr)){document.getElementById('win').innerHTML='<div class="note">اكتب مقاومة العقد (وs لو اخترت الانحراف المعياري).</div>';document.querySelector('#opts tbody').innerHTML='';document.getElementById('why').innerHTML='';return}
+ var si=SL.indexOf(document.getElementById('sl').value); if(si<0)si=1;
+ var ni=NM.indexOf(NMMAP[I.cs]); if(ni<0)ni=2;
+ var w0=WNA[si][ni];
+ var wcS=NaN;
+ for(var i=WC.length-1;i>=0;i--){ if(WC[i][0]>=I.fcr){ wcS=WC[i][1]; break; } }
+ var wcExp=I.exp[0];
+ var wcUse=(wcExp==null)?wcS:Math.min(wcS==null?9:wcS,wcExp);
+ var admC=[{id:'none',n:'بدون ملدن',cls:'none',fac:1,add:0,src:'—'}];
+ CAT.filter(function(c){return c.cls==='wra'||c.cls==='hrwra'}).forEach(function(c){
+  admC.push({id:c.id,n:c.n,cls:c.cls,fac:c.cls==='wra'?0.95:0.88,add:0,src:'جدول 5.3.3.1 ص 15 ('+(c.cls==='wra'?'WRA −5%':'HRWRA −12%')+')'});
+ });
+ var pmax=n('pmax'), kf=n('kfac'); if(isNaN(kf))kf=0;
+ var scmC=[{id:'none',n:'بدون إضافة معدنية',cls:'none',p:0}];
+ CAT.filter(function(c){return ['fa','sl','sf'].indexOf(c.cls)>=0}).forEach(function(c){
+  var hi=isNaN(pmax)?c.dose[1]:Math.min(c.dose[1],pmax); if(document.getElementById('exp').value==='F3'&&F3CAP[c.cls]!=null)hi=Math.min(hi,F3CAP[c.cls]);
+  for(var p2=Math.max(5,c.dose[0]);p2<=hi;p2+=5){scmC.push({id:c.id,n:c.n,cls:c.cls,p:p2,dose:c.dose,astm:c.astm,link:c.link})}
+ });
+ var rows=[],base=null;
+ admC.forEach(function(a){
+  scmC.forEach(function(sc){
+   var w=w0*a.fac, binderNeed=w/wcUse;
+   var scm=sc.p>0?binderNeed*sc.p/100:0;
+   var cement=Math.max(0,binderNeed-kf*scm);
+   var total=cement+scm;
+   var cost=0, have=true;
+   var pc=n('pc'); if(isNaN(pc))have=false; else cost+=pc*cement*LB;
+   if(a.cls!=='none'){var c=CAT.filter(function(x){return x.id===a.id})[0];var pr=priceOf(a.id);if(isNaN(pr))have=false;else cost+=(c.dose[0]/100*binderNeed)*LB*pr}
+   if(sc.p>0){var pr2=priceOf(sc.id);if(isNaN(pr2))have=false;else cost+=(binderNeed*sc.p/100)*LB*pr2}
+   var row={a:a,s:sc,w:w,wcm:wcUse,cement:cement,scm:scm,total:total,cost:have?cost:NaN};
+   if(a.cls==='none'&&sc.p===0)base=row;
+   rows.push(row);
+  });
+ });
+ rows.sort(function(x,y){
+  var ax=isNaN(x.cost), ay=isNaN(y.cost);
+  if(ax&&ay)return x.cement-y.cement;
+  if(ax)return 1; if(ay)return -1;
+  return x.cost-y.cost;
+ });
+ var tb=document.querySelector('#opts tbody');
+ tb.innerHTML=rows.slice(0,14).map(function(r,ix){
+  var sav=base?(base.cement-r.cement)/base.cement*100:0;
+  return '<tr class="'+(ix===0?'win':'')+'"><td>'+r.a.n+'</td><td>'+(r.s.p>0?r.s.n:'بدون')+'</td><td>'+r.s.p+'</td><td>'+f(r.w,0)+'</td><td>'+f(r.wcm,2)+'</td><td>'+f(r.total*LB,0)+'</td><td>'+f(r.cement*LB,0)+'</td><td>'+f(r.scm*LB,0)+'</td><td>'+f(r.cost,2)+'</td><td>'+f(sav,0)+'%</td><td>'+(ix===0?'<b style="color:#15803d;white-space:nowrap">الأرخص</b>':'—')+'</td></tr>';
+ }).join('');
+ var win=rows[0];
+ document.getElementById('win').innerHTML='<div class="ok"><b>الخلطة الاقتصادية:</b> '+win.a.n+' + '+(win.s.p>0?win.s.n+' بإحلال '+win.s.p+'%':'بدون إضافة معدنية')+
+  ' → ماء '+W(win.w)+'، w/cm '+f(win.wcm,2)+'، مواد أسمنتية '+W(win.total)+'، أسمنت '+W(win.cement)+(isNaN(win.cost)?'، والتكلفة محتاجة أسعار (املأ أسعار المواد).':('، تكلفة '+C(win.cost)+'.'))+'</div>';
+ var why=[
+  ['w/cm',f(win.wcm,2),'الأقل بين شرط المقاومة وشرط التعرض','ACI 211.1-22 §4.7.1 ص 8 + جدول 5.3.4 ص 16'+(I.exp[0]!=null?' + جدول 4.7.3a/b ص 8–9':'')],
+  ['الماء',W(win.w),'جدول الماء حسب الهبوط والمقاس، بعد خصم تخفيض الملدن',win.a.src],
+  ['الملدن',win.a.n,win.a.cls==='none'?'مفيش ملدن: الماء عالي':'تخفيض الماء من جدول ACI حسب نوع ASTM للمنتج (مفيش نسبة في الداتا شيت)','ACI 211.1-22 جدول 5.3.3.1 ص 15'],
+  ['الإضافة المعدنية',win.s.p>0?(win.s.n+' '+win.s.p+'%'):'بدون','جرعة المنتج من الداتا شيت + حد المواصفة',win.s.p>0?(win.s.astm+' (داتا شيت)'):'—'],
+  ['الأسمنت',W(win.cement),'المواد الأسمنتية المكافئة ناقص رصيد المعدنية بمعامل k','حساب (ACI 211.1-22 §9.4 ص 26 لمعامل الكفاءة)'],
+  ['التكلفة',isNaN(win.cost)?'محتاجة أسعار':'مقدرة','أسعارك × الجرعات من الداتا شيت','حساب']
+ ];
+ document.getElementById('why').innerHTML=why.map(function(r){return '<tr><td>'+r[0]+'</td><td class="val">'+r[1]+'</td><td>'+r[2]+'</td><td><span class="src">'+r[3]+'</span></td></tr>'}).join('');
+ document.getElementById('engnote').innerHTML='<div class="note">'+(rows.length&&isNaN(rows[0].cost)?'الأسعار فاضية، فالترتيب بكمية الأسمنت — املأ الأسعار عشان الترتيب يبقى بالتكلفة. ':'')+'معامل الكفاءة k = '+kf+' (0 = بدون رصيد مقاومة للمعدنية، الوضع الأمان). تخفيض الماء من جدول ACI 211.1-22 5.3.3.1 ص 15 حسب نوع ASTM — الداتا شيتات مفيش فيها نسبة ماء. عدد التركيبات: '+rows.length+'.</div>';
+}
+document.addEventListener('input',engine);
+document.addEventListener('input',function(e){if(e.target.closest('#prods'))engine()});
+document.addEventListener('change',function(e){
+ if(e.target.id==='src'){document.getElementById('filebox').style.display=e.target.value==='file'?'block':'none'}
+ engine();
+});
+document.getElementById('csv').addEventListener('change',function(e){
+ var f0=e.target.files[0]; if(!f0){document.getElementById('csvmsg').textContent='مفيش ملف';return}
+ var rd=new FileReader();
+ rd.onload=function(){
+  var lines=String(rd.result).split(/\r?\n/).filter(function(l){return l.trim()});
+  var pts=[];
+  lines.forEach(function(l){var c=l.split(/[,;\t]/);if(c.length>=2){var s=parseFloat(c[0]),p=parseFloat(c[1]);if(isFinite(s)&&isFinite(p))pts.push([s,p])}});
+  var cum=[4.75,2.36,1.18,0.6,0.3,0.15],sum=0,cnt=0;
+  cum.forEach(function(sz){var hit=pts.filter(function(x){return Math.abs(x[0]-sz)<0.01})[0];if(hit){sum+=(100-hit[1]);cnt++}});
+  var fmv=cnt?sum/100:NaN;
+  if(!isNaN(fmv)){document.getElementById('fm').value=(Math.round(fmv*100)/100);}
+  document.getElementById('csvmsg').textContent='اتقرأ '+pts.length+' صف'+(cnt?(' — FM = '+f(fmv,2)):' — مفيش مناخل قياسية');
+  engine();
+ };
+ rd.readAsText(f0);
+});
+
+var GS=[37.5,25,19,12.5,9.5,4.75,2.36,1.18,0.6,0.3,0.15,0.075];
+var FINE={9.5:[100,100],4.75:[95,100],2.36:[80,100],1.18:[50,85],0.6:[25,60],0.3:[5,30],0.15:[0,10],0.075:[0,3]};
+var COARSEM={
+ '1':{100:[100,100],90:[90,100],75:[25,60],50:[0,15],37.5:[0,5]},
+ '2':{75:[100,100],63:[90,100],50:[35,70],37.5:[0,15],25:[0,5]},
+ '3':{75:[100,100],63:[90,100],50:[35,70],37.5:[0,15],25:[0,5]},
+ '357':{63:[100,100],50:[95,100],37.5:[35,70],25:[10,30],4.75:[0,5]},
+ '4':{50:[100,100],37.5:[90,100],25:[20,55],19:[0,15],12.5:[0,5]},
+ '467':{50:[100,100],37.5:[95,100],25:[35,70],19:[10,30],4.75:[0,5]},
+ '5':{37.5:[100,100],25:[90,100],19:[20,55],12.5:[0,10],9.5:[0,5]},
+ '56':{37.5:[100,100],25:[90,100],19:[40,85],12.5:[10,40],9.5:[0,15],4.75:[0,5]},
+ '57':{37.5:[100,100],25:[95,100],12.5:[25,60],4.75:[0,10],2.36:[0,5]},
+ '6':{25:[100,100],19:[90,100],12.5:[20,55],9.5:[0,15],4.75:[0,5]},
+ '67':{25:[100,100],19:[90,100],12.5:[20,55],9.5:[0,10],4.75:[0,5]},
+ '7':{19:[100,100],12.5:[90,100],9.5:[40,70],4.75:[0,15],2.36:[0,5]},
+ '8':{12.5:[100,100],9.5:[85,100],4.75:[10,30],2.36:[0,10],1.18:[0,5]}
+};
+var SAMPLES={s1:{},s2:{},s3:{}};
+function buildGrading(){
+ var tb=document.querySelector('#grd tbody');
+ tb.innerHTML=GS.map(function(sz,i){
+  var c=COARSEM['57'][sz],fi=FINE[sz];
+  var lo=c?c[0]:(fi?fi[0]:''),hi=c?c[1]:(fi?fi[1]:'');
+  return '<tr><td>'+GSLAB(sz)+'</td><td>'+lo+'</td><td>'+hi+'</td>'
+  +'<td><input data-g="1-'+i+'" inputmode="decimal" style="min-width:64px"></td>'
+  +'<td><input data-g="2-'+i+'" inputmode="decimal" style="min-width:64px"></td>'
+  +'<td><input data-g="3-'+i+'" inputmode="decimal" style="min-width:64px"></td>'
+  +'<td data-c="'+i+'">—</td><td data-f="'+i+'">—</td><td data-v="'+i+'">—</td></tr>';
+ }).join('');
+ [['s1',1],['s2',2],['s3',3]].forEach(function(pair){
+  GS.forEach(function(sz,i){var v=SAMPLES[pair[0]][sz];var e=document.querySelector('[data-g="'+pair[1]+'-'+i+'"]');if(e&&v!=null)e.value=v;});
+ });
+}
+function setLimits(){
+ var cs=document.getElementById('csize2').value, M=COARSEM[cs];
+ GS.forEach(function(sz,i){
+  var row=document.querySelector('#grd tbody tr:nth-child('+(i+1)+')');
+  if(!row)return;
+  var c=M[sz],fi=FINE[sz];
+  row.children[1].textContent=(c?c[0]:(fi?fi[0]:''));
+  row.children[2].textContent=(c?c[1]:(fi?fi[1]:''));
+ });
+}
+function gradingCalc(){
+ var types=[document.getElementById('t1').value,document.getElementById('t2').value,document.getElementById('t3').value];
+ var q=[n('q1'),n('q2'),n('q3')].map(function(x){return isNaN(x)?0:x});
+ var cs=document.getElementById('csize2').value, M=COARSEM[cs];
+ var viol=[];
+ GS.forEach(function(sz,i){
+  var vals=[1,2,3].map(function(k){var e=document.querySelector('[data-g="'+k+'-'+i+'"]');if(!e||!e.value)return null;var x=parseFloat(String(e.value).replace(',','.'));return isFinite(x)?x:null});
+  var cw=0,cq=0,fw=0,fq=0,aw=0,aq=0;
+  vals.forEach(function(v,k){
+   if(v==null)return;
+   if(types[k]==='coarse'){cw+=v*q[k]/100;cq+=q[k]}
+   else if(types[k]==='fine'){fw+=v*q[k]/100;fq+=q[k]}
+   aw+=v*q[k]/100; aq+=q[k];
+  });
+  var cval=cq>0?cw*100/cq:null, fval=fq>0?fw*100/fq:null, aval=aq>0?aw*100/aq:null;
+  var cc=document.querySelector('[data-c="'+i+'"]'),fc=document.querySelector('[data-f="'+i+'"]'),vc=document.querySelector('[data-v="'+i+'"]');
+  cc.textContent=cval==null?'—':f(cval,1); fc.textContent=fval==null?'—':f(fval,1);
+  var bad=false;
+  if(M[sz]&&cval!=null&&(cval<M[sz][0]-1e-9||cval>M[sz][1]+1e-9)){bad=true;viol.push('الخشن عند '+sz+' مم = '+f(cval,1)+'% والمسموح '+M[sz][0]+'–'+M[sz][1]+'%')}
+  if(FINE[sz]&&fval!=null&&(fval<FINE[sz][0]-1e-9||fval>FINE[sz][1]+1e-9)){bad=true;viol.push('الناعم عند '+sz+' مم = '+f(fval,1)+'% والمسموح '+FINE[sz][0]+'–'+FINE[sz][1]+'%')}
+  if(M[sz]||FINE[sz]){vc.innerHTML=bad?'<b style="color:#b91c1c">برّه</b>':'<span style="color:#15803d;font-weight:700">داخل</span>'}
+  else vc.textContent='—';
+ });
+ var out=document.getElementById('grdout');
+ var sum=q[0]+q[1]+(types[2]==='none'?0:q[2]);
+ out.innerHTML=(Math.abs(sum-100)>0.01?'<div class="note">مجموع النسب لازم 100% — دلوقتي '+f(sum,1)+'%.</div>':'')
+  +(viol.length?'<div class="bad"><b>برّه الحدود في '+viol.length+' منخل:</b><br>'+viol.join('<br>')+'</div>':'<div class="ok">كل نوع ركام داخل حدوده في ASTM C33 (خشن جدول 3 ص 37–38، ناعم جدول 1 ص 23).</div>');
+ return viol.length;
+}
+function optimize(){
+ var prevViol=gradingCalc();
+ var prevTxt=(document.getElementById('grdout').innerText||'').split('\n').slice(1,2).join(' ');
+ var types=[document.getElementById('t1').value,document.getElementById('t2').value,document.getElementById('t3').value];
+ var cs=document.getElementById('csize2').value, M=COARSEM[cs];
+ function val(k,i){var e=document.querySelector('[data-g="'+k+'-'+i+'"]');if(!e||!e.value)return null;var x=parseFloat(String(e.value).replace(',','.'));return isFinite(x)?x:null}
+ var q0=[n('q1'),n('q2'),n('q3')].map(function(x){return isNaN(x)?0:x});
+ var fineShare=0; [0,1,2].forEach(function(k){if(types[k]==='fine')fineShare+=q0[k]});
+ var coarseTotal=Math.max(0,100-fineShare);
+ var coarseIdx=[0,1,2].filter(function(k){return types[k]==='coarse'});
+ function score(q){
+  var viol=0;
+  GS.forEach(function(sz,i){
+   var cw=0,cq=0,fw=0,fq=0;
+   [0,1,2].forEach(function(k){
+    var v=val(k+1,i); if(v==null)return;
+    if(types[k]==='coarse'){cw+=v*q[k]/100;cq+=q[k]}
+    else if(types[k]==='fine'){fw+=v*q[k]/100;fq+=q[k]}
+   });
+   var cval=cq>0?cw*100/cq:null, fval=fq>0?fw*100/fq:null;
+   if(M[sz]&&cval!=null&&(cval<M[sz][0]-1e-9||cval>M[sz][1]+1e-9))viol++;
+   if(FINE[sz]&&fval!=null&&(fval<FINE[sz][0]-1e-9||fval>FINE[sz][1]+1e-9))viol++;
+  });
+  return viol;
+ }
+ var best=null,minv=99;
+ if(coarseIdx.length===1){ best=q0.slice(); minv=score(q0); }
+ else{
+  var cands=[];
+  if(coarseIdx.length===2){ for(var a2=0;a2<=coarseTotal;a2+=5)cands.push([a2,coarseTotal-a2]); }
+  else{ for(var a3=0;a3<=coarseTotal;a3+=5)for(var b3=0;b3<=coarseTotal-a3;b3+=5)cands.push([a3,b3,coarseTotal-a3-b3]); }
+  cands.forEach(function(sp){
+   var q=q0.slice(),j=0;
+   coarseIdx.forEach(function(k){q[k]=sp[j++]});
+   var v=score(q);
+   if(v<minv||(v===minv&&best&&q[0]>best[0])){minv=v;best=q}
+  });
+ }
+ document.getElementById('q1').value=Math.round(best[0]);
+ document.getElementById('q2').value=Math.round(best[1]);
+ if(types[2]!=='none')document.getElementById('q3').value=Math.round(best[2]);
+ gradingCalc();
+ var out=document.getElementById('grdout');
+ out.innerHTML='<div class="ok"><b>النسب المقترحة:</b> مصدر 1 = '+Math.round(best[0])+'%، مصدر 2 = '+Math.round(best[1])+'%'+(types[2]!=='none'?('، مصدر 3 = '+Math.round(best[2])+'%'):'')+' — '+(minv===0?'كل المناخل داخل الحدود':'أقل عدد مخالفات ممكن: '+minv)+'. نسبة الرمل اتثبتت زي ما هي، والمحرك وزّع الباقي على الركام الخشن.'+(prevViol>0?('<br><b>ليه؟</b> النسب اللي كانت مكتوبة فيها '+prevViol+' منخل برّه الحدود ('+prevTxt+')، والمحرك جرّب التوزيعات كلها بمقدار 5% واختار أول واحد يعدّي كل المناخل.'):'')+'</div>'+out.innerHTML;
+}
+document.addEventListener('input',function(e){if(e.target.closest('#grd')||['q1','q2','q3'].indexOf(e.target.id)>=0)gradingCalc()});
+document.getElementById('opt').onclick=optimize;
+document.getElementById('csize2').addEventListener('change',function(){setLimits();gradingCalc()});
+['t1','t2','t3'].forEach(function(id){document.getElementById(id).addEventListener('change',gradingCalc)});
+buildGrading();gradingCalc();
+
+document.getElementById('prt').onclick=function(){window.print()};
+document.getElementById('unit').onclick=function(){
+ var fci=document.getElementById('fc'), sdi=document.getElementById('sd');
+ var fv=parseFloat(String(fci.value).replace(',','.'));
+ var sv=parseFloat(String(sdi.value).replace(',','.'));
+ US=!US;
+ if(isFinite(fv)){fci.value=Math.round((US?fv*PSI:fv/PSI)*10)/10}
+ if(isFinite(sv)){sdi.value=Math.round((US?sv*PSI:sv/PSI)*10)/10}
+ document.getElementById('fc-lab').textContent="مقاومة العقد f'c ("+(US?'psi':'MPa')+")";
+ document.getElementById('sd-lab').textContent='الانحراف المعياري s ('+(US?'psi':'MPa')+')';
+ document.getElementById('fc-unit').textContent='إدخال المستخدم ('+(US?'psi':'MPa')+')';
+ var U=US?'lb/yd³':'كجم/م³', M=US?'ج.م/yd³':'ج.م/م³';
+ document.getElementById('h-w').textContent='ماء '+U;
+ document.getElementById('h-tot').textContent='مواد أسمنتية '+U;
+ document.getElementById('h-cem').textContent='أسمنت '+U;
+ document.getElementById('h-scm').textContent='معدنية '+U;
+ document.getElementById('h-cost').textContent='تكلفة '+M;
+ this.textContent='الوحدات: '+(US?'US أمريكي':'SI متري');
+ buildGrading();setLimits();gradingCalc();engine();
+};
+buildProds();
+engine();
+</script></main></div><script src="assets/shell-tpl.js"></script><script src="assets/i18n.js"></script><script src="assets/common.js"></script><script src="assets/ecp.js"></script><script src="assets/i18n-ecp.js"></script><script src="assets/report-tpl.js"></script><script src="assets/report-live.js"></script><script src="fbconfig.js"></script><script src="assets/qrcode.js"></script><script src="assets/ccver.js"></script><script src="assets/report-ui.js"></script><script src="assets/custom-fields.js"></script><script src="assets/shell.js"></script>
+<script src="assets/tabbar.js"></script></body></html>
