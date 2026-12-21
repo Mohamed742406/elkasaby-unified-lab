@@ -14,7 +14,7 @@ const CFG = {
     { key:'soil',     name:'قسم التربة',    en:'Soil',      color:'var(--soil)',     entry:'sections/soil/index.html',     tabs:24, tabList:['D6913','D4318','D1883','D2216','D698','CBR'],
       hide:['#elkBanner','#sidebarNav','#elkStatus','#elkMenuBtn','#elkNavBack'], defaultTab:'tabD6913' },
     { key:'asphalt',  name:'قسم الأسفلت',   en:'Asphalt',   color:'var(--asphalt)',  entry:'sections/asphalt/index.html',  tabs:22, tabList:['D6927','C136','D2726','D2041','T283'],
-      hide:['#elkBanner','header#elkBanner','#mainContent > div.flex:first-child','#sidebarNav','#elkMenuBtn','#elkNavBack'], defaultTab:'tabC136' },
+      hide:['#elkBanner','header#elkBanner','#sidebarNav','#elkMenuBtn','#elkNavBack'], defaultTab:'tabC136' },
     { key:'concrete', name:'قسم الخرسانة',  en:'Concrete',  color:'var(--concrete)', entry:'sections/concrete/c39.html',   tabs:15, tabList:['C39','C127','C136','C29','C143','ECP 203'],
       hide:['aside.cc-side','.mbar','.cc-navov','header.top','.cc-cover','nav.cc-bn'], defaultTab:null },
     { key:'plate',    name:'قسم التحميل',   en:'Plate Load',color:'var(--plate)',    entry:'sections/plate/ecp.html',      tabs:4,  tabList:['ECP','BS','ASTM','DIN'],
