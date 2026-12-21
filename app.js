@@ -133,6 +133,21 @@ function can(pageKey) {
 }
 function roleLabel(u) { return (CFG.roles[(u && u.role) || ''] || {}).label || ''; }
 
+/* مسار آمن لاسم مستند: بنشفّر المسافات والحروف المخفية ونسيب @ و . زي ما هما */
+function docId(id) { return encodeURIComponent(String(id)).replace(/%40/g, '@'); }
+
+/* نسخ محتملة من اسم مستند المستخدم — المسافات والحروف المخفية بتبوّظ المطابقة */
+function profileIdVariants(e) {
+  const out = [];
+  const add = v => { if (v && out.indexOf(v) < 0) out.push(v); };
+  add(e);
+  const junk = [' ', '\u00a0', '\u200b', '\u200e', '\u200f', '\t'];
+  junk.forEach(t => add(e + t));
+  junk.forEach(t => add(t + e));
+  add(e.toUpperCase());
+  return out;
+}
+
 /* ------------------------------------------------------------------- store */
 /* واجهة واحدة للبيانات: وضع تجريبي (localStorage) أو Firestore REST. */
 const LS = {
@@ -151,23 +166,62 @@ const Store = {
     if (!r) return null;                     /* الموبايل: فتح صفحة جوجل وبيرجع هنا */
     return this.attachProfile(r.email, r.name);
   },
-  /* بعد الدخول بجوجل: نجيب مستند lab_users/{email} وناخد منه المختبر والدور */
-  async profileOf(email) {
-    if (!LIVE) return (LS.get('users', {}) || {})[email] || null;
-    try {
-      const j = await this.fsReq('lab_users/' + email);
-      return this.dec({ mapValue: { fields: j.fields || {} } });
-    } catch (e) {
+  /* بعد الدخول بجوجل: نجيب مستند lab_users/{email} وناخد منه المختبر والدور.
+     اسم المستند ساعات بيتكتب فيه مسافة أو حرف مخفي — فبندوّر على نسخ من الـID
+     وبعد كده على المجموعة نفسها لو القواعد بتسمح، ولو لقيناه بنصلّح الـID. */
+  async docOr404(path) {
+    try { const j = await this.fsReq(path); return this.dec({ mapValue: { fields: j.fields || {} } }); }
+    catch (e) {
       const m = String((e && e.message) || '');
       if (/NOT_FOUND|404/.test(m)) return null;
-      if (/PERMISSION_DENIED|403|insufficient/i.test(m)) throw new Error('مش قادر أقرأ بيانات حسابك من فايربيز — قواعد Firestore لسه مش منشورة (' + m + ')');
+      if (/PERMISSION_DENIED|403|insufficient/i.test(m)) throw new Error('مش قادر أقرأ بيانات حسابك — إعداد الصلاحيات في فايربيز لسه مش مكتمل. كلّم المدير الفني.');
       throw e;
     }
+  },
+  async profileOf(email) {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!LIVE) {
+      const users = LS.get('users', {}) || {};
+      const hit = Object.keys(users).find(k => k.trim().toLowerCase() === clean);
+      return hit ? users[hit] : null;
+    }
+    for (const id of profileIdVariants(clean)) {
+      tried.push(id);
+      const prof = await this.docOr404('lab_users/' + docId(id));
+      if (prof) {
+        if (id !== clean) { console.info('[lab_users] اتلقى المستند تحت ID مختلف («' + id + '») — هيتصلّح لـ «' + clean + '»'); this.repairProfile(id, clean, prof); }
+        return prof;
+      }
+    }
+    /* آخر محاولة: نقرا المجموعة (لو القواعد بتسمح) ونطابق الـID أو حقل email */
+    try {
+      const rows = await this.list('lab_users');
+      const hit = rows.find(r => String(r._id || '').trim().toLowerCase() === clean || String(r.email || '').trim().toLowerCase() === clean);
+      if (hit) {
+        const id = String(hit._id || ''); const prof = Object.assign({}, hit); delete prof._id;
+        console.info('[lab_users] اتلقى المستند بالبحث في المجموعة («' + id + '»)');
+        if (id.trim().toLowerCase() !== clean) this.repairProfile(id, clean, prof);
+        return prof;
+      }
+    } catch (e) { /* القواعد بتمنع list — عادي */ }
+    return null;
+  },
+  /* إصلاح اسم المستند: نكتب نسخة بالـID النضيف بنفس البيانات */
+  async repairProfile(oldId, cleanId, prof) {
+    try {
+      if (!prof || !prof.lab || !prof.role) return;
+      await this.put('lab_users/' + docId(cleanId), { name: prof.name || '', role: prof.role, lab: prof.lab, active: prof.active !== false, pages: prof.pages || [] });
+      console.info('[lab_users] اتصلّح اسم المستند من «' + oldId + '» لـ «' + cleanId + '»');
+    } catch (e) { console.warn('[lab_users] تعذر إصلاح اسم المستند:', e && e.message); }
   },
   async attachProfile(email, name) {
     email = String(email || '').toLowerCase().trim();
     const prof = await this.profileOf(email);
-    if (!prof) throw new Error('الإيميل ' + email + ' مش مضاف في أي مختبر — اطلب من المدير الفني يضيف إيميلك الأول');
+    if (!prof) throw new Error('الإيميل ' + email + ' مش مسجّل في أي مختبر — اطلب من المدير الفني يضيف إيميلك الأول.');
+    /* الحقول بالإنجليزي: lab / role / name / active — أي أسماء تانية مش بتتقرأ */
+    if (!prof.lab) throw new Error('حسابك موجود بس ناقصه ربط المختبر — المدير الفني لازم يحدد المختبر (lab) والدور (role).');
+    if (!prof.role) throw new Error('حسابك موجود بس ناقصه الدور (role) — المدير الفني لازم يحدده. الأدوار: ' + Object.keys(CFG.roles).join(' / '));
+    if (!CFG.roles[prof.role]) throw new Error('الدور المسجّل لحسابك غير معروف: «' + prof.role + '». الأدوار المسموحة: ' + Object.keys(CFG.roles).join(' / '));
     if (prof.active === false) throw new Error('الحساب موقوف — كلّم المدير الفني');
     this.user = { email: email, name: prof.name || name || email, role: prof.role, lab: prof.lab, pages: allowedPages({ role: prof.role, pages: prof.pages || [] }) };
     this.lab = prof.lab;
