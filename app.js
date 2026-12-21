@@ -709,6 +709,16 @@ function prefillSample(doc, code) {
   }
 }
 
+/* يشيل أي زر لغة/ثيم/طباعة جاي من المنصة الأصلية جوه القسم */
+function killLegacy(doc) {
+  try {
+    doc.querySelectorAll('button,a,select').forEach(function (b) {
+      var t = (b.textContent || '').trim();
+      if (/^(English|Arabic|عربي|العربية|Night|Dark|Light|Theme|Navy)$/.test(t)) b.style.display = 'none';
+    });
+  } catch (e) {}
+}
+
 /* ينضّف اسم التبويب: مسافة بين الاسم والكود */
 function cleanLabel(s) {
   return String(s || '').replace(/\s+/g, ' ')
@@ -761,6 +771,8 @@ function integrate(sec, fr, sampleCode) {
     doc.head.appendChild(st);
   }
   setTimeout(sizeFrame, 30);
+  killLegacy(doc);
+  setTimeout(function () { killLegacy(doc); }, 900);
   const tabs = [];
   const side = doc.querySelector('#sidebarNav');
   if (side) {
@@ -801,7 +813,7 @@ function integrate(sec, fr, sampleCode) {
         [120, 400, 900, 1600, 2600].forEach(ms => setTimeout(function () {
           try {
             const d2 = fr.contentDocument;
-            if (d2 && d2.body) { ELK_LANG.apply(d2.body, ELK_LANG.map[sec.key]); sizeFrame(); }
+            if (d2 && d2.body) { ELK_LANG.apply(d2.body, ELK_LANG.map[sec.key]); killLegacy(d2); sizeFrame(); }
           } catch (e) {}
         }, ms));
       }
@@ -814,7 +826,7 @@ function integrate(sec, fr, sampleCode) {
       new MutationObserver(function () { clearTimeout(t); t = setTimeout(function () { try { ELK_LANG.apply(doc.body, ELK_LANG.map[sec.key]); } catch (e) {} }, 120); })
         .observe(doc.body, { childList: true, subtree: true, characterData: true });
       [300, 1000, 2200, 4000, 6000].forEach(ms => setTimeout(function () {
-        if (window.ELK_LANG && ELK_LANG.get() === 'en') { try { ELK_LANG.apply(doc.body, ELK_LANG.map[sec.key]); } catch (e) {} }
+        if (window.ELK_LANG && ELK_LANG.get() === 'en') { try { ELK_LANG.apply(doc.body, ELK_LANG.map[sec.key]); killLegacy(doc); } catch (e) {} }
       }, ms));
     } catch (e) {}
   }
