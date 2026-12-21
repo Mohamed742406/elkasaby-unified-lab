@@ -830,6 +830,21 @@ function integrate(sec, fr, sampleCode) {
       }, ms));
     } catch (e) {}
   }
+  if (!fr.__elkSweepOn) {
+    fr.__elkSweepOn = 1;
+    const id = setInterval(function () {
+      if (!window.ELK_LANG || ELK_LANG.get() !== 'en') return;
+      try {
+        const d2 = fr.contentDocument;
+        if (!d2 || !d2.body) return;
+        if (!/[\u0600-\u06FF]/.test(d2.body.textContent || '')) return;
+        ELK_LANG.apply(d2.body, ELK_LANG.map[sec.key]);
+        killLegacy(d2);
+      } catch (e) {}
+    }, 1500);
+    window.__elkSweeps = window.__elkSweeps || [];
+    window.__elkSweeps.push(id);
+  }
   if (sec.defaultTab) { const el = doc.getElementById(sec.defaultTab); if (el) el.click(); }
   if (sampleCode) setTimeout(() => { try { prefillSample(doc, sampleCode); } catch (e) {} }, 700);
 }
@@ -1238,6 +1253,8 @@ async function viewPerms(params) {
 
 /* ------------------------------------------------------------------- router */
 async function route() {
+  (window.__elkSweeps || []).forEach(function (id) { clearInterval(id); });
+  window.__elkSweeps = [];
   const h = location.hash.replace(/^#/, '') || '/home';
   const [path, qs] = h.split('?');
   const params = new URLSearchParams(qs || '');
