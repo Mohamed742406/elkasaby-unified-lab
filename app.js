@@ -512,17 +512,12 @@ const GSVG = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"
 async function viewLogin() {
   document.getElementById('app').innerHTML =
     '<div class="login"><div class="art">' +
-      '<div class="cvr-top">' +
+      '<img class="cvr-img" src="img/cover-unified.jpg" alt="منظومة القصبي — النظام الموحد للمختبر">' +
+      '<div class="cvr-brand">' +
         '<div class="cvr-logo"><img src="img/logo.png" alt="شعار منصة القصبي"></div>' +
-        '<div class="cvr-wm">' + CFG.labName + '<span>ELKASABY LAB SYSTEM</span></div>' +
+        '<div class="cvr-name">' + CFG.labName + '</div>' +
+        '<div class="cvr-sub">ELKASABY LAB SYSTEM</div>' +
       '</div>' +
-      '<div class="cvr-mid">' +
-        '<div class="cvr-kick">منصة واحدة لكل الأقسام</div>' +
-        '<div class="cvr-title">النظام الموحد للمختبر</div>' +
-        '<div class="cvr-line">التربة والأسفلت والخرسانة والتحميل، ومعاهم سجل العينات والعملاء — بحساب واحد.</div>' +
-        '<div class="cvr-rule"></div>' +
-      '</div>' +
-      '<div class="cvr-foot"><span>دخول بحساب جوجل</span><span class="dot">·</span><span dir="ltr">Elkasaby Unified Lab System</span></div>' +
     '</div><div class="form"><div class="box">' +
       '<div class="logo" style="background:#fff">' + LOGO + '</div><h2>تسجيل الدخول</h2><div class="sub">حساب واحد للنظام — ثم تختار مساحة العمل</div>' +
       '<div class="err" id="err"></div>' +
