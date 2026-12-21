@@ -766,7 +766,10 @@ function integrate(sec, fr, sampleCode) {
     try {
       let t = null;
       new MutationObserver(function () { clearTimeout(t); t = setTimeout(function () { try { ELK_LANG.apply(doc.body, ELK_LANG.map[sec.key]); } catch (e) {} }, 120); })
-        .observe(doc.body, { childList: true, subtree: true });
+        .observe(doc.body, { childList: true, subtree: true, characterData: true });
+      [300, 1000, 2200, 4000, 6000].forEach(ms => setTimeout(function () {
+        if (window.ELK_LANG && ELK_LANG.get() === 'en') { try { ELK_LANG.apply(doc.body, ELK_LANG.map[sec.key]); } catch (e) {} }
+      }, ms));
     } catch (e) {}
   }
   if (sec.defaultTab) { const el = doc.getElementById(sec.defaultTab); if (el) el.click(); }
