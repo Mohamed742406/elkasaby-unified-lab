@@ -14,9 +14,9 @@ const CFG = {
     { key:'soil',     name:'قسم التربة',    en:'Soil',      color:'var(--soil)',     entry:'sections/soil/index.html',     tabs:24, tabList:['D6913','D4318','D1883','D2216','D698','CBR'],
       hide:['#elkBanner','#sidebarNav','#elkStatus','#elkMenuBtn','#elkNavBack'], defaultTab:'tabD6913' },
     { key:'asphalt',  name:'قسم الأسفلت',   en:'Asphalt',   color:'var(--asphalt)',  entry:'sections/asphalt/index.html',  tabs:22, tabList:['D6927','C136','D2726','D2041','T283'],
-      hide:['#elkBanner','#sidebarNav','#elkMenuBtn','#elkNavBack'], defaultTab:'tabC136' },
+      hide:['#elkBanner','header#elkBanner','#mainContent > div.flex:first-child','#sidebarNav','#elkMenuBtn','#elkNavBack'], defaultTab:'tabC136' },
     { key:'concrete', name:'قسم الخرسانة',  en:'Concrete',  color:'var(--concrete)', entry:'sections/concrete/c39.html',   tabs:15, tabList:['C39','C127','C136','C29','C143','ECP 203'],
-      hide:['aside.cc-side','.mbar','.cc-navov','header.top','.cc-cover'], defaultTab:null },
+      hide:['aside.cc-side','.mbar','.cc-navov','header.top','.cc-cover','nav.cc-bn'], defaultTab:null },
     { key:'plate',    name:'قسم التحميل',   en:'Plate Load',color:'var(--plate)',    entry:'sections/plate/ecp.html',      tabs:4,  tabList:['ECP','BS','ASTM','DIN'],
       hide:['header.top','footer','.crumbs'], defaultTab:null }
   ],
@@ -645,8 +645,19 @@ async function viewSection(key, params) {
   const sbar = s ? '<div class="sbar"><span class="code">' + esc(s.code) + '</span><span class="mat"><i style="background:' + sec.color + '"></i>' + esc(CFG.materials[s.material]) + '</span>' +
       '<span class="tiny">' + esc(cl.name || '—') + ' · ' + esc(pr.name || '—') + ' · ' + esc((s.tests || []).join(' · ')) + '</span><div class="grow"></div>' +
       '<button class="btn sm" id="copyS">نسخ بيانات العينة</button><a class="btn sm" href="#/report/' + encodeURIComponent(code) + '">إدخال التقرير</a><a class="btn sm" href="#/samples">السجل</a></div>' : '';
-  const body = '<div class="hd"><div><h1>' + sec.name + '</h1><div class="desc">' + sec.tabs + ' تبويب — كل تبويب اختبار كامل بحساباته وتقريره</div></div><div class="grow"></div>' +
-    (s ? '' : '<a class="btn" href="#/samples?m=' + sec.key + '">سجل عينات القسم</a>') + '</div>' +
+  const isEn = !!(window.ELK_LANG && ELK_LANG.get() === 'en');
+  const secN = samples.filter(x => sampleSection(x) === sec.key).length;
+  const coverSec = '<div class="seccover" style="--c:' + sec.color + '">' +
+    '<div class="sc-ico">' + svg('flask', 22) + '</div>' +
+    '<div class="sc-main"><div class="sc-k">' + (isEn ? 'Section' : 'القسم') + '</div>' +
+      '<div class="sc-t">' + esc(isEn ? sec.en + ' Section' : sec.name) + '</div>' +
+      '<div class="sc-e">' + esc(isEn ? (sec.en + ' \u00b7 ' + sec.tabs + ' tests') : sec.en + ' Section') + '</div>' +
+      '<div class="sc-s">' + sec.tabs + (isEn ? ' tabs — each tab is a full test with its own calculations and report' : ' تبويب — كل تبويب اختبار كامل بحساباته وتقريره') + '</div></div>' +
+    '<div class="sc-side"><div class="sc-n">' + secN + '</div><div class="sc-l">' + (isEn ? 'section samples' : 'عينات القسم') + '</div></div>' +
+  '</div>';
+  const body = coverSec +
+    '<div class="sc-actions">' + (s ? '<span class="tiny">' + esc(isEn ? 'Opened on sample' : 'مفتوح على عينة') + '</span>' : '') + '<div class="grow"></div>' +
+    '<a class="btn" href="#/samples?m=' + sec.key + '">' + (isEn ? 'Section samples log' : 'سجل عينات القسم') + '</a></div>' +
     '<div class="frame-wrap">' + sbar +
     '<div class="tabrow" id="tabRow"></div>' +
     '<div class="frame"><iframe id="fr" src="' + sec.entry + '" title="' + esc(sec.name) + '"></iframe></div></div>';

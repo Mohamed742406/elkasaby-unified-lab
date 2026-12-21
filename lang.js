@@ -110,6 +110,7 @@
       var p = n.parentElement;
       if (!p) continue;
       if (/^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/i.test(p.tagName)) continue;
+      if (p.closest && p.closest('[data-keep]')) continue;
       nodes.push(n);
     }
     for (var i = 0; i < nodes.length; i++) applyNode(nodes[i], map);
