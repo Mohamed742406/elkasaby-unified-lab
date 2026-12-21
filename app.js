@@ -508,8 +508,7 @@ async function viewHome() {
       '<td style="white-space:nowrap"><a class="btn sm" href="#/section/' + sampleSection(s) + '?sample=' + encodeURIComponent(sampleKey(s)) + '">فتح في القسم</a> <a class="btn sm" href="#/report/' + encodeURIComponent(sampleKey(s)) + '">إدخال التقرير</a></td></tr>';
   }).join('');
 
-  const body = cover(settings, todayN) +
-    '<div class="stats">' +
+  const body = '<div class="stats">' +
       stat('list', todayN, 'عينات اليوم') + stat('chart', monthN, 'عينات الشهر') +
       stat('users', clientsN, 'عملاء مسجلين') + stat('flask', projectsN, 'مشاريع جارية') +
     '</div>' + '<div class="sects">' + cards + '</div>' +
