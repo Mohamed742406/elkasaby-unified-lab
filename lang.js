@@ -9,6 +9,9 @@
   var D = window.ELK_DICT || { portal: {} };
   var AR = /[\u0600-\u06FF]/;
 
+  var AR_DIGITS = { '\u0660': '0', '\u0661': '1', '\u0662': '2', '\u0663': '3', '\u0664': '4', '\u0665': '5', '\u0666': '6', '\u0667': '7', '\u0668': '8', '\u0669': '9' };
+
+
   function norm(s) {
     return String(s).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
   }
@@ -29,8 +32,6 @@
   for (var k in D) {
     if (k !== 'portal') MAPS[k] = buildMap(D[k] || {});
   }
-
-  var AR_DIGITS = { '\u0660': '0', '\u0661': '1', '\u0662': '2', '\u0663': '3', '\u0664': '4', '\u0665': '5', '\u0666': '6', '\u0667': '7', '\u0668': '8', '\u0669': '9' };
 
   var RULES = [
     [/^(\d+)\s*تبويب$/, '$1 tabs'],
