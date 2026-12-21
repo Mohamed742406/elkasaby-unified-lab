@@ -797,6 +797,14 @@ function integrate(sec, fr, sampleCode) {
       $$('.tabchip', row).forEach(x => x.classList.remove('on')); b.classList.add('on');
       if (t.kind === 'btn') { const el = doc.getElementById(t.id); if (el) el.click(); }
       else { fr.setAttribute('src', 'sections/' + sec.key + '/' + t.href); }
+      if (window.ELK_LANG && ELK_LANG.get() === 'en') {
+        [120, 400, 900, 1600, 2600].forEach(ms => setTimeout(function () {
+          try {
+            const d2 = fr.contentDocument;
+            if (d2 && d2.body) { ELK_LANG.apply(d2.body, ELK_LANG.map[sec.key]); sizeFrame(); }
+          } catch (e) {}
+        }, ms));
+      }
     });
   }
   if (window.ELK_LANG && ELK_LANG.get() === 'en') {
