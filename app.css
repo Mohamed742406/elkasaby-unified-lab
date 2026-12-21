@@ -317,3 +317,13 @@ html[dir="ltr"] .sbar .grow{margin-inline-start:auto}
 @media (max-width:900px){
   .frame{height:calc(100vh - 70px);min-height:520px}
 }
+@media (max-width:640px){
+  .topbar{flex-wrap:wrap;row-gap:6px;padding:8px 10px;overflow:visible}
+  .topbar .brand{order:0;flex:1 1 auto;min-width:0;gap:8px}
+  .topbar .brand .logo{display:none}
+  .topbar .brand .sub{display:none}
+  .topbar .brand .ttl{font-size:12px;max-width:none;white-space:nowrap;overflow:visible;text-overflow:clip;letter-spacing:0}
+  .topbar .mbar{order:1}
+  .topbar .grow{display:none}
+  .topbar .tools{order:2;flex:1 1 100%;justify-content:flex-end;gap:6px}
+}
