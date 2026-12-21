@@ -174,6 +174,7 @@ const Store = {
     catch (e) {
       const m = String((e && e.message) || '');
       if (/NOT_FOUND|404/.test(m)) return null;
+      if (/UNAUTHENTICATED|401|invalid authentication/i.test(m)) { try { AUTH.signOut(); } catch (x) {} throw new Error('انتهت جلسة الدخول — اضغط «الدخول بحساب جوجل» تاني.'); }
       if (/PERMISSION_DENIED|403|insufficient/i.test(m)) throw new Error('مش قادر أقرأ بيانات حسابك — إعداد الصلاحيات في فايربيز لسه مش مكتمل. كلّم المدير الفني.');
       throw e;
     }
@@ -186,7 +187,6 @@ const Store = {
       return hit ? users[hit] : null;
     }
     for (const id of profileIdVariants(clean)) {
-      tried.push(id);
       const prof = await this.docOr404('lab_users/' + docId(id));
       if (prof) {
         if (id !== clean) { console.info('[lab_users] اتلقى المستند تحت ID مختلف («' + id + '») — هيتصلّح لـ «' + clean + '»'); this.repairProfile(id, clean, prof); }
@@ -937,7 +937,17 @@ function integrate(sec, fr, sampleCode) {
     window.__elkSweeps = window.__elkSweeps || [];
     window.__elkSweeps.push(id);
   }
-  if (sec.defaultTab) { const el = doc.getElementById(sec.defaultTab); if (el) el.click(); }
+  /* التبويب الافتراضي: نستنى لحد ما القسم يعرّف switchTab قبل ما ندوس عليه */
+  if (sec.defaultTab) {
+    let n = 0;
+    const openDefault = () => {
+      const el = doc.getElementById(sec.defaultTab);
+      const ready = doc.defaultView && typeof doc.defaultView.switchTab === 'function';
+      if (el && ready) { try { el.click(); } catch (e) {} return; }
+      if (n++ < 15) setTimeout(openDefault, 150);
+    };
+    openDefault();
+  }
   if (sampleCode) setTimeout(() => { try { prefillSample(doc, sampleCode); } catch (e) {} }, 700);
 }
 
