@@ -668,7 +668,13 @@ async function viewSection(key, params) {
       .then(() => { $('#copyS').textContent = 'تم النسخ'; });
   };
   const fr = $('#fr');
-  fr.onload = () => integrate(sec, fr, code);
+  const runIntegrate = () => { try { integrate(sec, fr, code); } catch (e) {} };
+  fr.onload = runIntegrate;
+  /* لو الإطار خلص تحميل قبل ما نربط onload (كاش)، ندمجه فورًا */
+  [200, 700, 1600, 3000].forEach(ms => setTimeout(() => {
+    const row = $('#tabRow');
+    if (row && !row.children.length) runIntegrate();
+  }, ms));
 }
 
 /* تمرير بيانات العينة لحقول التبويب (بيسيب أي حقل مليان زي ما هو) */
