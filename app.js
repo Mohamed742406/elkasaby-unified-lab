@@ -424,7 +424,13 @@ function bindChrome() {
   if (nb) nb.onclick = () => { sb.classList.toggle('open'); nv.classList.toggle('on'); };
   if (nv) nv.onclick = () => { sb.classList.remove('open'); nv.classList.remove('on'); };
   const ob = $('#outBtn'); if (ob) ob.onclick = () => Store.signOut();
-  const lb = $('#langBtn'); if (lb) lb.onclick = () => alert('النسخة الإنجليزية في مرحلة لاحقة (زر اللغة مكانه جاهز).');
+  const lb = $('#langBtn');
+  if (lb) {
+    const cur = (window.ELK_LANG ? ELK_LANG.get() : 'ar');
+    lb.innerHTML = '<span class="lbl">' + (cur === 'en' ? 'Arabic' : 'English / عربي') + '</span><span class="lbl-s">' + (cur === 'en' ? 'AR' : 'EN') + '</span>';
+    lb.title = cur === 'en' ? 'Switch to Arabic' : 'Switch to English';
+    lb.onclick = () => { if (window.ELK_LANG) ELK_LANG.toggle(); };
+  }
 }
 
 async function viewLogin() {
@@ -728,12 +734,23 @@ function integrate(sec, fr, sampleCode) {
   if (row) {
     row.innerHTML = tabs.slice(0, 30).map((t, i) =>
       '<button class="tabchip' + ((t.kind === 'page' && t.href === cur) ? ' on' : '') + '" data-i="' + i + '">' + esc(t.label) + '</button>').join('');
+    if (window.ELK_LANG && ELK_LANG.get() === 'en') {
+      try { ELK_LANG.apply(row, ELK_LANG.map[sec.key] || ELK_LANG.map.portal); } catch (e) {}
+    }
     $$('.tabchip', row).forEach(b => b.onclick = () => {
       const t = tabs[+b.getAttribute('data-i')];
       $$('.tabchip', row).forEach(x => x.classList.remove('on')); b.classList.add('on');
       if (t.kind === 'btn') { const el = doc.getElementById(t.id); if (el) el.click(); }
       else { fr.setAttribute('src', 'sections/' + sec.key + '/' + t.href); }
     });
+  }
+  if (window.ELK_LANG && ELK_LANG.get() === 'en') {
+    try { ELK_LANG.apply(doc.body, ELK_LANG.map[sec.key]); } catch (e) {}
+    try {
+      let t = null;
+      new MutationObserver(function () { clearTimeout(t); t = setTimeout(function () { try { ELK_LANG.apply(doc.body, ELK_LANG.map[sec.key]); } catch (e) {} }, 120); })
+        .observe(doc.body, { childList: true, subtree: true });
+    } catch (e) {}
   }
   if (sec.defaultTab) { const el = doc.getElementById(sec.defaultTab); if (el) el.click(); }
   if (sampleCode) setTimeout(() => { try { prefillSample(doc, sampleCode); } catch (e) {} }, 700);
@@ -1180,3 +1197,6 @@ seedDemo();
 Store.resume();
 route();
 ensureSourceDB(() => { seedSourceDemo(); route(); });
+
+/* إعادة رسم الصفحة الحالية عند تغيير اللغة */
+window.ELK_ONLANG = function () { try { route(); } catch (e) {} };

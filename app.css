@@ -266,3 +266,16 @@ label.f span{display:block;font-size:11.5px;font-weight:700;color:#5b6b84;margin
   .chips,.tiny{display:none!important}
   .stats{display:none}
 }
+
+/* ===================== الوضع الإنجليزي (LTR) ===================== */
+html[dir="ltr"] body{font-family:"Inter","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+html[dir="ltr"] .sidebar{border-left:0;border-right:1px solid var(--line)}
+html[dir="ltr"] .tbl th{text-align:left}
+html[dir="ltr"] .tbl td.num,html[dir="ltr"] .tbl th.num{text-align:left}
+html[dir="ltr"] .hd .desc{text-align:left}
+html[dir="ltr"] .sb-foot{text-align:left}
+@media (max-width:900px){
+  html[dir="ltr"] .sidebar{right:auto;left:0;box-shadow:8px 0 30px rgba(10,20,40,.18)}
+}
+html[dir="ltr"] .cover .cover-side{margin-inline-start:auto}
+html[dir="ltr"] .sbar .grow{margin-inline-start:auto}
