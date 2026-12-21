@@ -34,6 +34,8 @@
   }
 
   var RULES = [
+    [/^(\d+)\s*تبويب — كل تبويب اختبار كامل بحساباته وتقريره$/, '$1 tabs — each tab is a full test with its own calculations and report'],
+    [/^(\d+)\s*تبويب — كل تبويب اختبار كامل$/, '$1 tabs — each tab is a full test'],
     [/^(\d+)\s*تبويب$/, '$1 tabs'],
     [/^(\d+)\s*شهر$/, '$1 months'],
     [/^(\d+)\s*مستخدم$/, '$1 users'],
