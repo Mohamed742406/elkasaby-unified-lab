@@ -1,0 +1,117 @@
+rules_version = '2';
+/* ============================================================
+   منظومة القصبي — النظام الموحد للمختبر
+   قواعد Firestore: العزل بين المختبرات وصلاحيات الصفحات تتحقق هنا
+   في السيرفر، مش في الشاشة.
+
+   كل مستخدم له مستند في lab_users/{email} فيه: lab, role, pages (استثناء اختياري).
+   صلاحيات كل دور بتحفظ في labs/{lab}/roleperm  (المستند فيه خريطة perms: role -> [pages]).
+   الصفحات: home | samples | clients | users | settings | soil | asphalt | concrete | plate
+   الأدوار: gm | tech_manager | qc_manager | lab_supervisor | sample_clerk | lab_tech | site_tech
+   ============================================================ */
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signed() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function email() { return request.auth.token.email.lower(); }
+    function me() { return /databases/$(database)/documents/lab_users/$(email()); }
+    function myDoc() { return get(me()).data; }
+    function myLab() { return myDoc().lab; }
+    function myRole() { return myDoc().role; }
+    function member(lab) { return signed() && exists(me()) && myLab() == lab; }
+    function isTop() { return myRole() == 'gm' || myRole() == 'tech_manager'; }
+
+    /* صلاحيات الصفحات: المدير العام والمدير الفني كل حاجة،
+       وباقي الأدوار حسب شاشة الصلاحيات، والاستثناء الشخصي (pages) يغلب الدور. */
+    function rolePerms(lab) {
+      return get(/databases/$(database)/documents/labs/$(lab)/roleperm).data.perms;
+    }
+    function hasPermsDoc(lab) {
+      return exists(/databases/$(database)/documents/labs/$(lab)/roleperm);
+    }
+    function hasPage(lab, page) {
+      return member(lab) && (
+        isTop() ||
+        (myDoc().pages != null && page in myDoc().pages) ||
+        (hasPermsDoc(lab) && myRole() in rolePerms(lab) && page in rolePerms(lab)[myRole()])
+      );
+    }
+
+    /* ---------- المستخدمون ---------- */
+    match /lab_users/{userEmail} {
+      allow get: if signed() && (email() == userEmail || (member(myLab()) && isTop()));
+      allow list: if signed() && member(myLab()) && isTop();
+      allow create, update: if signed() && member(myLab()) && isTop()
+        && request.resource.data.lab == myLab()
+        && request.resource.data.role in ['gm','tech_manager','qc_manager','lab_supervisor','sample_clerk','lab_tech','site_tech'];
+      allow delete: if signed() && member(myLab()) && isTop()
+        && resource.data.lab == myLab() && userEmail != email();
+    }
+
+    /* ---------- صلاحيات الأدوار: بتتقرا لكل الأعضاء وبتتكتب للمدير الفني بس ---------- */
+    match /labs/{lab}/roleperm/{doc} {
+      allow read: if member(lab);
+      allow write: if member(lab) && isTop();
+    }
+
+    /* ---------- بيانات المختبر ---------- */
+    match /labs/{lab}/settings/{doc} {
+      allow read: if member(lab);
+      allow write: if member(lab) && hasPage(lab, 'settings');
+    }
+
+    match /labs/{lab}/refs/{doc} {
+      allow read: if member(lab);
+      allow write: if member(lab) && hasPage(lab, 'settings');
+    }
+
+    match /labs/{lab}/clients/{doc} {
+      allow read: if member(lab) && hasPage(lab, 'clients');
+      allow create, update: if member(lab) && hasPage(lab, 'clients') && (isTop() || myRole() == 'sample_clerk');
+      allow delete: if member(lab) && isTop();
+    }
+
+    match /labs/{lab}/projects/{doc} {
+      allow read: if member(lab) && hasPage(lab, 'clients');
+      allow create, update: if member(lab) && hasPage(lab, 'clients')
+        && (isTop() || myRole() in ['sample_clerk','qc_manager']);
+      allow delete: if member(lab) && isTop();
+    }
+
+    /* العينات: مسؤول الاستلام والتسجيل هو اللي بيصدر الكود، والفني بيستلم ويحدّث */
+    match /labs/{lab}/samples/{doc} {
+      allow read: if member(lab) && hasPage(lab, 'samples');
+      allow create: if member(lab) && hasPage(lab, 'samples')
+        && myRole() in ['sample_clerk','lab_tech','lab_supervisor','qc_manager','tech_manager','gm']
+        && request.resource.data.code is string
+        && request.resource.data.createdAt is string;
+      allow update: if member(lab) && hasPage(lab, 'samples')
+        && myRole() in ['sample_clerk','lab_tech','lab_supervisor','qc_manager','tech_manager','gm'];
+      allow delete: if member(lab) && isTop();
+    }
+
+    /* عدادات الأكواد: كل مستخدم يزوّد واحد بس في المرة (منع تخطي الأرقام) */
+    match /labs/{lab}/counters/{doc} {
+      allow read: if member(lab) && hasPage(lab, 'samples');
+      allow create: if member(lab) && hasPage(lab, 'samples') && request.resource.data.n == 1;
+      allow update: if member(lab) && hasPage(lab, 'samples') && request.resource.data.n == resource.data.n + 1;
+      allow delete: if false;
+    }
+
+    /* التقارير: إدخال التقارير مربوط بصفحة سجل العينات + صلاحية قسم المادة */
+    match /labs/{lab}/reports/{doc} {
+      allow read: if member(lab) && hasPage(lab, 'samples');
+      allow create, update: if member(lab) && hasPage(lab, 'samples')
+        && myRole() in ['lab_tech','lab_supervisor','qc_manager','tech_manager','gm']
+        && (hasPage(lab, request.resource.data.material));
+      allow delete: if member(lab) && isTop();
+    }
+
+    /* أي مسار تاني تحت labs ممنوع */
+    match /labs/{lab}/{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
