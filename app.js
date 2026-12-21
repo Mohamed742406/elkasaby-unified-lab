@@ -155,6 +155,22 @@ const LS = {
   set(k, v) { localStorage.setItem('elk_u_' + k, JSON.stringify(v)); }
 };
 
+/* ---- sample label (thermal): the size lives in the samples register on this origin ---- */
+const LBL_DB_KEY = 'samples_system_v2';
+function labelDb() { try { return JSON.parse(localStorage.getItem(LBL_DB_KEY) || 'null'); } catch (e) { return null; } }
+function labelLab() {
+  const db = labelDb();
+  if (!db || !Array.isArray(db.labs) || !db.labs.length) return null;
+  return db.labs.find(l => l.id === db.activeLabId) || db.labs[0];
+}
+function labelSize() { const l = labelLab(); return (l && l.labelSize === '80') ? '80' : '58'; }
+function setLabelSize(v) {
+  const db = labelDb(), l = labelLab();
+  if (!l) return false;
+  l.labelSize = v === '80' ? '80' : '58';
+  try { localStorage.setItem(LBL_DB_KEY, JSON.stringify(db)); return true; } catch (e) { return false; }
+}
+
 const Store = {
   mode: LIVE ? 'firestore' : 'demo',
   token: null, user: null, lab: null,
@@ -512,12 +528,6 @@ const GSVG = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"
 async function viewLogin() {
   document.getElementById('app').innerHTML =
     '<div class="login"><div class="art">' +
-      '<img class="cvr-img" src="img/cover-unified.jpg" alt="منظومة القصبي — النظام الموحد للمختبر">' +
-      '<div class="cvr-brand">' +
-        '<div class="cvr-logo"><img src="img/logo.png" alt="شعار منصة القصبي"></div>' +
-        '<div class="cvr-name">' + CFG.labName + '</div>' +
-        '<div class="cvr-sub">ELKASABY LAB SYSTEM</div>' +
-      '</div>' +
     '</div><div class="form"><div class="box">' +
       '<div class="logo" style="background:#fff">' + LOGO + '</div><h2>تسجيل الدخول</h2><div class="sub">حساب واحد للنظام — ثم تختار مساحة العمل</div>' +
       '<div class="err" id="err"></div>' +
@@ -959,10 +969,21 @@ async function viewSettings() {
       '</div><div style="display:flex;gap:6px"><input class="in" id="in-' + k + '" placeholder="إضافة عنصر..."><button class="btn sm pri" data-add="' + k + '">إضافة</button></div></div></div>';
   }).join('');
 
+  const lblSize = labelSize();
+  const labelCard = '<div class="card" style="margin-top:12px"><div class="card-h">' + svg('grid', 15) + '<span>لابل العينة (طباعة حرارية)</span><div class="grow"></div><span class="tiny">افتراضي 58 مم</span></div>' +
+    '<div class="card-b"><div class="tiny" style="margin-bottom:8px;line-height:1.7">لابل أعمى يُلزق على العينة: رقم العينة والباركود والاختبارات المطلوبة والوصف/العدد وتاريخ الاستلام فقط — بدون اسم العميل أو المشروع أو الموقع، والفني يعمل على العينة من غير ما يعرف مصدرها. يطبع من «سجل العينات» عند التسجيل أو الاستلام، ومن زر «طباعة اللابل» جنب كل عينة.</div>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+    '<label class="tiny">مقاس اللابل</label>' +
+    '<select class="in" id="lblSize" style="max-width:150px;direction:ltr"><option value="58"' + (lblSize !== '80' ? ' selected' : '') + '>58 mm</option><option value="80"' + (lblSize === '80' ? ' selected' : '') + '>80 mm</option></select>' +
+    '<button class="btn sm pri" id="lblSave">حفظ المقاس</button>' +
+    '<a class="btn sm" href="samples/index.html#/settings" target="_blank">لابل تجريبي من سجل العينات</a>' +
+    '</div><div class="tiny" id="lblMsg" style="margin-top:6px"></div></div></div>';
+
   const body = '<div class="hd"><div><h1>الإعدادات والقوائم المرجعية</h1><div class="desc">القوائم اللي الحقول بتختار منها في كل التقارير — تضيف وتعدل براحتك</div></div></div>' +
     '<div class="sgrid">' + cards + '</div>' +
     '<div class="card" style="margin-top:12px"><div class="card-h">' + svg('users', 15) + '<span>العملاء</span><div class="grow"></div><a class="btn sm" href="#/clients">إدارة العملاء والمشاريع</a></div>' +
-    '<div class="card-b tiny">العملاء والمشاريع بتتدار من صفحة «العملاء والمشاريع» عشان كل مشروع يبقى له بياناته واختباراته.</div></div>';
+    '<div class="card-b tiny">العملاء والمشاريع بتتدار من صفحة «العملاء والمشاريع» عشان كل مشروع يبقى له بياناته واختباراته.</div></div>' +
+    labelCard;
 
   $('#app').innerHTML = layout('settings', body, { labName: settings.name });
   bindChrome();
@@ -972,6 +993,13 @@ async function viewSettings() {
     const items = (refs[k] || []).slice(); items.push(v);
     await Store.put('labs/' + Store.lab + '/refs/' + k, { items }); route();
   });
+  const lblBtn = $('#lblSave');
+  if (lblBtn) lblBtn.onclick = () => {
+    const ok = setLabelSize($('#lblSize').value);
+    $('#lblMsg').textContent = ok
+      ? 'اتحفظ المقاس، واللابل هيطبع عليه من سجل العينات.'
+      : 'سجل العينات لسه مفتوحش على الجهاز ده — افتح «سجل العينات» مرة وسجّل مختبرك، وبعدها المقاس يتحفظ.';
+  };
   $$('.delx').forEach(b => b.onclick = async () => {
     const k = b.getAttribute('data-k'), i = +b.getAttribute('data-i');
     const items = (refs[k] || []).slice(); items.splice(i, 1);
