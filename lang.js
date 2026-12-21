@@ -17,7 +17,7 @@
     var m = Object.create(null), list = [];
     for (var k in obj) {
       if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
-      var nk = norm(k);
+      var nk = norm(String(k).replace(/[\u0660-\u0669]/g, function (d) { return AR_DIGITS[d]; }));
       m[nk] = obj[k];
       if (nk.length >= 4) list.push(nk);
     }
