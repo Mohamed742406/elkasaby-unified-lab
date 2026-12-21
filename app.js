@@ -845,6 +845,13 @@ function integrate(sec, fr, sampleCode) {
       try {
         const d2 = fr.contentDocument;
         if (!d2 || !d2.body) return;
+        const rw = document.querySelector('#tabRow');
+        if (rw && !rw.children.length && !fr.__elkRetry) {
+          fr.__elkRetry = 1;
+          try { integrate(sec, fr, sampleCode); } catch (e) {}
+          setTimeout(function () { fr.__elkRetry = 0; }, 2500);
+          return;
+        }
         if (!/[\u0600-\u06FF]/.test(d2.body.textContent || '')) return;
         ELK_LANG.apply(d2.body, ELK_LANG.map[sec.key]);
         killLegacy(d2);
