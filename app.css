@@ -309,3 +309,11 @@ html[dir="ltr"] .sbar .grow{margin-inline-start:auto}
   .frame{height:calc(100vh - 190px)}
   .sc-actions{margin-bottom:8px}
 }
+@media (max-width:900px){
+  .frame{height:calc(100vh - 150px)}
+  .seccover .sc-s{font-size:10px;line-height:1.35}
+  html[dir="ltr"] .seccover .sc-k{letter-spacing:.06em}
+}
+@media (max-width:900px){
+  .frame{height:calc(100vh - 70px);min-height:520px}
+}

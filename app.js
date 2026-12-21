@@ -14,11 +14,11 @@ const CFG = {
     { key:'soil',     name:'قسم التربة',    en:'Soil',      color:'var(--soil)',     entry:'sections/soil/index.html',     tabs:24, tabList:['D6913','D4318','D1883','D2216','D698','CBR'],
       hide:['#elkBanner','#sidebarNav','#elkStatus','#elkMenuBtn','#elkNavBack'], defaultTab:'tabD6913' },
     { key:'asphalt',  name:'قسم الأسفلت',   en:'Asphalt',   color:'var(--asphalt)',  entry:'sections/asphalt/index.html',  tabs:22, tabList:['D6927','C136','D2726','D2041','T283'],
-      hide:['#elkBanner','header#elkBanner','#sidebarNav','#elkMenuBtn','#elkNavBack'], defaultTab:'tabC136' },
+      hide:['#elkBanner','header#elkBanner','.tb-btn','#langBtnSec','.lang-btn','#sidebarNav','#elkMenuBtn','#elkNavBack'], defaultTab:'tabC136' },
     { key:'concrete', name:'قسم الخرسانة',  en:'Concrete',  color:'var(--concrete)', entry:'sections/concrete/c39.html',   tabs:15, tabList:['C39','C127','C136','C29','C143','ECP 203'],
       hide:['aside.cc-side','.mbar','.cc-navov','header.top','.cc-cover','nav.cc-bn'], defaultTab:null },
     { key:'plate',    name:'قسم التحميل',   en:'Plate Load',color:'var(--plate)',    entry:'sections/plate/ecp.html',      tabs:4,  tabList:['ECP','BS','ASTM','DIN'],
-      hide:['header.top','footer','.crumbs'], defaultTab:null }
+      hide:['header.top','footer','.crumbs','#langBtn'], defaultTab:null }
   ],
   materials: { soil:'تربة', asphalt:'أسفلت', concrete:'خرسانة', plate:'تحميل' },
   matLetter: { soil:'S', asphalt:'A', concrete:'C', plate:'P' },
@@ -651,8 +651,8 @@ async function viewSection(key, params) {
     '<div class="sc-ico">' + svg('flask', 22) + '</div>' +
     '<div class="sc-main"><div class="sc-k">' + (isEn ? 'Section' : 'القسم') + '</div>' +
       '<div class="sc-t">' + esc(isEn ? sec.en + ' Section' : sec.name) + '</div>' +
-      '<div class="sc-e">' + esc(isEn ? (sec.en + ' \u00b7 ' + sec.tabs + ' tests') : sec.en + ' Section') + '</div>' +
-      '<div class="sc-s">' + sec.tabs + (isEn ? ' tabs — each tab is a full test with its own calculations and report' : ' تبويب — كل تبويب اختبار كامل بحساباته وتقريره') + '</div></div>' +
+      '<div class="sc-e">' + esc(isEn ? ('Tests \u00b7 ' + sec.tabs) : sec.en + ' Section') + '</div>' +
+      '<div class="sc-s">' + (isEn ? 'Each tab is a full test with its own calculations and report' : sec.tabs + ' تبويب — كل تبويب اختبار كامل بحساباته وتقريره') + '</div></div>' +
     '<div class="sc-side"><div class="sc-n">' + secN + '</div><div class="sc-l">' + (isEn ? 'section samples' : 'عينات القسم') + '</div></div>' +
   '</div>';
   const body = coverSec +
@@ -709,6 +709,46 @@ function prefillSample(doc, code) {
   }
 }
 
+/* ينضّف اسم التبويب: مسافة بين الاسم والكود */
+function cleanLabel(s) {
+  return String(s || '').replace(/\s+/g, ' ')
+    .replace(/([a-z\u0621-\u064A])([A-Z])/g, '$1 $2')
+    .replace(/([a-z\u0621-\u064A])(?=\d)/g, '$1 ')
+    .replace(/(\d)(?=[A-Za-z])/g, '$1 ')
+    .replace(/([\u0600-\u06FF])(?=[A-Za-z0-9])/g, '$1 ')
+    .replace(/\s*·\s*/g, ' · ')
+    .trim();
+}
+
+/* يترجم نص التبويب بالقاموس المدمج (قاموس القسم + قاموس التربة + قاموس البوابة) */
+function trChip(txt, key) {
+  if (!window.ELK_LANG || ELK_LANG.get() !== 'en') return txt;
+  const maps = [ELK_LANG.map[key], ELK_LANG.map.soil, ELK_LANG.map.portal].filter(Boolean);
+  let out = String(txt || '');
+  for (let pass = 0; pass < 4; pass++) {
+    if (!/[\u0600-\u06FF]/.test(out)) break;
+    let best = null, bestMap = null;
+    maps.forEach(mp => (mp.list || []).forEach(k => {
+      if (k.length > 2 && out.indexOf(k) >= 0 && (!best || k.length > best.length)) { best = k; bestMap = mp; }
+    }));
+    if (!best) break;
+    out = out.split(best).join(bestMap.m[best]);
+  }
+  return out;
+}
+
+/* يضبط ارتفاع إطار القسم على الموبايل بحيث يظهر المحتوى كاملًا وقابلًا للتمرير */
+function sizeFrame() {
+  const w = document.querySelector('.frame');
+  const f = document.querySelector('#fr');
+  if (!w || !f) return;
+  if (window.innerWidth > 900) { w.style.height = ''; w.style.minHeight = ''; f.style.height = ''; return; }
+  const top = Math.round(w.getBoundingClientRect().top + window.pageYOffset);
+  const h = Math.max(440, Math.round(window.innerHeight - top - 10));
+  w.style.height = h + 'px'; w.style.minHeight = '0';
+  f.style.height = h + 'px'; f.style.width = '100%';
+}
+
 /* يخفي غلاف المنصة وقائمتها الجانبية، ويبني شريط تبويبات موحد من تبويبات المنصة نفسها */
 function integrate(sec, fr, sampleCode) {
   let doc;
@@ -720,13 +760,14 @@ function integrate(sec, fr, sampleCode) {
     st.textContent = (sec.hide || []).join(',') + '{display:none !important}' + 'html,body{overflow-x:hidden}' + '#mainContent{padding-top:4px}';
     doc.head.appendChild(st);
   }
+  setTimeout(sizeFrame, 30);
   const tabs = [];
   const side = doc.querySelector('#sidebarNav');
   if (side) {
     Array.from(side.querySelectorAll('button')).forEach(b => {
       if (!b.id || b.id === 'collapseBtn' || b.id === 'tabHome' || b.id === 'tabClients') return;
       const label = (b.innerText || '').trim().split('\n').filter(Boolean);
-      tabs.push({ id: b.id, label: label[label.length - 1] || label[0] || b.id, kind: 'btn' });
+      tabs.push({ id: b.id, label: cleanLabel(label.join(' ') || b.id), kind: 'btn' });
     });
   }
   if (sec.key === 'plate') {
@@ -750,10 +791,7 @@ function integrate(sec, fr, sampleCode) {
   const row = $('#tabRow');
   if (row) {
     row.innerHTML = tabs.slice(0, 30).map((t, i) =>
-      '<button class="tabchip' + ((t.kind === 'page' && t.href === cur) ? ' on' : '') + '" data-i="' + i + '">' + esc(t.label) + '</button>').join('');
-    if (window.ELK_LANG && ELK_LANG.get() === 'en') {
-      try { ELK_LANG.apply(row, ELK_LANG.map[sec.key] || ELK_LANG.map.portal); } catch (e) {}
-    }
+      '<button class="tabchip' + ((t.kind === 'page' && t.href === cur) ? ' on' : '') + '" data-i="' + i + '">' + esc(cleanLabel(trChip(t.label, sec.key))) + '</button>').join('');
     $$('.tabchip', row).forEach(b => b.onclick = () => {
       const t = tabs[+b.getAttribute('data-i')];
       $$('.tabchip', row).forEach(x => x.classList.remove('on')); b.classList.add('on');
