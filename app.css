@@ -318,7 +318,8 @@ html[dir="ltr"] .sbar .grow{margin-inline-start:auto}
   .frame{height:calc(100vh - 70px);min-height:520px}
 }
 @media (max-width:640px){
-  .topbar{flex-wrap:wrap;row-gap:6px;padding:8px 10px;overflow:visible}
+  .topbar{height:auto!important;min-height:56px;flex-wrap:wrap;row-gap:6px;padding:8px 10px;overflow:visible}
+  #tabRow{flex-wrap:wrap;overflow:visible}
   .topbar .brand{order:0;flex:1 1 auto;min-width:0;gap:8px}
   .topbar .brand .logo{display:none}
   .topbar .brand .sub{display:none}
