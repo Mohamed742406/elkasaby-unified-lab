@@ -189,7 +189,7 @@ const Store = {
     try { const j = await this.fsReq(path); return this.dec({ mapValue: { fields: j.fields || {} } }); }
     catch (e) {
       const m = String((e && e.message) || '');
-      if (/NOT_FOUND|404/.test(m)) return null;
+      if (/NOT_FOUND|404|not\s*found/i.test(m)) return null;
       if (/UNAUTHENTICATED|401|invalid authentication/i.test(m)) { try { AUTH.signOut(); } catch (x) {} throw new Error('انتهت جلسة الدخول — اضغط «الدخول بحساب جوجل» تاني.'); }
       if (/PERMISSION_DENIED|403|insufficient/i.test(m)) throw new Error('مش قادر أقرأ بيانات حسابك — إعداد الصلاحيات في فايربيز لسه مش مكتمل. كلّم المدير الفني.');
       throw e;
