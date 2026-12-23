@@ -27,7 +27,7 @@
     o.plugins.legend={display:false};
     o.plugins.tooltip={filter:function(i){return i.datasetIndex===0},backgroundColor:P.chip,titleColor:'#fff',bodyColor:'#fff',cornerRadius:8,padding:10,callbacks:{label:function(c){return 'Passing: '+c.parsed.y.toFixed(2)+'%'},title:function(c){return 'D = '+c[0].parsed.x.toFixed(4)+' mm'}}};
     ch.canvas.style.background=P.bg;ch.canvas.style.borderRadius='12px';
-    ch.update('none');
+    try { ch.update('none'); } catch (e) { console.warn('grad chart update', e); }
   };
   function gsBands(c){var P=pal(),x=c.scales.x,y=c.scales.y,ctx=c.ctx,t=y.top,b=y.bottom,s=c.$gs;
     var xs=[x.left,x.getPixelForValue(0.075),x.getPixelForValue(4.75),x.right];

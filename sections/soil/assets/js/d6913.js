@@ -252,6 +252,15 @@ function updateFinalTable() {
 }
 
 function initializeGradationChart() {
+    // لازم الكانفس يكون ظاهر بأبعاد حقيقية قبل إنشاء الشارت،
+    // وإلا مقياس اللوغاريتم بيتكسر ويرمي خطأ عند أول رسم بالبيانات
+    var __cv = document.getElementById('gradationChart');
+    if (!__cv) return;
+    if (!__cv.offsetParent || __cv.clientWidth < 20) {
+        window.__gcTries = (window.__gcTries || 0) + 1;
+        if (window.__gcTries < 120) setTimeout(initializeGradationChart, 400);
+        return;
+    }
     // ══════════════════════════════════════════════════════════════
     // D-VALUE LINES PLUGIN — registered globally for Chart.js
     // Draws crosshair lines for D10, D30, D60 on the gradation chart
@@ -379,6 +388,8 @@ function initializeGradationChart() {
     }
 
     const ctx = document.getElementById('gradationChart').getContext('2d');
+    try {
+    try { const prev = Chart.getChart(ctx.canvas); if (prev) prev.destroy(); } catch (e) {}
     gradationChart = new Chart(ctx, {
         type: 'line',
         data: {
@@ -456,57 +467,20 @@ function initializeGradationChart() {
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            animation: false,
             scales: {
-                x: {
-                    type: 'logarithmic',
-                    position: 'bottom',
-                    title: {
-                        display: true,
-                        text: 'فتحة المنخل / القطر (mm)',
-                        font: { size: 14, weight: 'bold' }
-                    },
-                    min: 0.0005,
-                    max: 100,
-                    ticks: {
-                        callback: v => [
-                            0.001, 0.002, 0.005, 0.01, 0.02, 0.05,
-                            0.075, 0.1, 0.25, 0.5, 1, 2, 4.75,
-                            10, 19, 25, 50, 75
-                        ].includes(v) ? v : ''
-                    },
-                    grid: { color: 'rgba(0,0,0,0.1)' }
-                },
-                y: {
-                    title: {
-                        display: true,
-                        text: 'النسبة المئوية المارة (%) — Percent Passing',
-                        font: { size: 14, weight: 'bold' }
-                    },
-                    min: 0,
-                    max: 100,
-                    ticks: { stepSize: 10 },
-                    grid: { color: 'rgba(0,0,0,0.1)' }
-                }
+                x: { type: 'logarithmic', min: 0.001, max: 100,
+                     title: { display: true, text: 'قطر الحبيبة / فتحة المنخل (mm)' } },
+                y: { min: 0, max: 100, title: { display: true, text: 'النسبة المارة % — Percent passing' },
+                     ticks: { stepSize: 10 } }
             },
-            plugins: {
-                legend: {
-                    display: true,
-                    position: 'top',
-                    labels: {
-                        filter: item => item.text !== '_dots',
-                        usePointStyle: true
-                    }
-                },
-                tooltip: {
-                    filter: item => item.datasetIndex === 0,
-                    callbacks: {
-                        label: ctx => `Passing: ${ctx.parsed.y.toFixed(2)}%`,
-                        title: ctx => `D = ${ctx[0].parsed.x.toFixed(4)} mm`
-                    }
-                }
-            }
+            plugins: { legend: { display: false },
+                tooltip: { callbacks: { label: ctx => 'Passing: ' + ctx.parsed.y.toFixed(2) + '%',
+                                       title: ctx => 'D = ' + ctx[0].parsed.x.toFixed(4) + ' mm' } } }
         }
     });
+    } catch (e) { console.warn('gradation chart', e); }
+    try { if (window.gradStyle) window.gradStyle('B'); } catch (e) {}
 }
 
 function onSeparatorChange() {

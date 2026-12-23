@@ -1147,6 +1147,8 @@ async function viewSection(key, params) {
   const sec = CFG.sections.find(s => s.key === key);
   if (!sec) { location.hash = '#/home'; return; }
   const { samples, reports, settings } = await loadAll();
+  window.__labSet = settings || {};
+  try { window.__lh = await loadLetterhead(); } catch (e) { window.__lh = {}; }
   const code = params.get('sample');
   const s = code ? (samples.find(x => x.code === code || x._id === code) || null) : null;
   const isEn = !!(window.ELK_LANG && ELK_LANG.get() === 'en');
@@ -1277,6 +1279,56 @@ function trChip(txt, key) {
 /* يضبط ارتفاع إطار القسم على الموبايل بحيث يظهر المحتوى كاملًا وقابلًا للتمرير */
 function sizeFrame() { /* الارتفاع بقى من flex — مفيش قياس يدوي */ }
 
+/* يشيل أي زرار مثال/بيانات تجريبية من صفحة القسم (الزراير دي مش جزء من الشغل الحقيقي) */
+function stripDemo(doc) {
+  try {
+    const re = /(بيانات\s*تجريبية|مثال\s*تجريبي|مثال|Demo|Example)/i;
+    const keep = /(تقرير|report|طباع|print|حفظ|save|تحميل|upload)/i;
+    doc.querySelectorAll('button,a.btn,input[type=button],a[role=button]').forEach(function (b) {
+      const t = String(b.innerText || b.value || '').replace(/\s+/g, ' ').trim();
+      if (t && re.test(t) && !keep.test(t)) b.remove();
+    });
+  } catch (e) {}
+}
+
+/* يحقن الكليشيه (هيدر/فوتر/بيانات المعمل) في صفحة القسم بحيث تظهر في الطباعة و PDF */
+function applyLetterheadToFrame(fr) {
+  try {
+    const doc = fr.contentDocument; if (!doc || !doc.body || !doc.head) return;
+    const lh = window.__lh || {}, st = window.__labSet || {};
+    if (!doc.getElementById('elk-lh-css')) {
+      const st2 = doc.createElement('style'); st2.id = 'elk-lh-css';
+      st2.textContent = '@media print{@page{margin:26mm 11mm 22mm !important}' +
+        '.elk-lh-fx{position:fixed;left:0;right:0;background-repeat:no-repeat;background-size:contain;display:none;z-index:9999}' +
+        '.elk-lh-head{top:-20mm;height:24mm;background-position:center top}' +
+        '.elk-lh-foot{bottom:-16mm;height:18mm;background-position:center bottom}' +
+        '.elk-lh-bar{top:-20mm;height:22mm;display:flex;align-items:center;font:700 12px Cairo,Arial,sans-serif;color:#1f2937;border-bottom:1.5px solid #334155;padding:0 4mm}' +
+        '@media print{.elk-lh-fx{display:block}}}';
+      doc.head.appendChild(st2);
+    }
+    const bar = [st.name, st.address, st.phone ? ('ت: ' + st.phone) : '', st.email]
+      .filter(Boolean).map(function (x) { return esc(x); }).join(' · ');
+    let head = doc.getElementById('elk-lh-head');
+    if (lh.header) {
+      if (!head) { head = doc.createElement('div'); head.id = 'elk-lh-head'; doc.body.appendChild(head); }
+      head.className = 'elk-lh-fx elk-lh-head';
+      head.innerHTML = '';
+      head.style.backgroundImage = 'url(\'' + String(lh.header).replace(/"/g, '%22').replace(/'/g, '%27') + '\')';
+    } else if (bar) {
+      if (!head) { head = doc.createElement('div'); head.id = 'elk-lh-head'; doc.body.appendChild(head); }
+      head.className = 'elk-lh-fx elk-lh-bar';
+      head.style.backgroundImage = '';
+      head.innerHTML = '<span>' + bar + '</span>';
+    } else if (head) { head.remove(); }
+    let foot = doc.getElementById('elk-lh-foot');
+    if (lh.footer) {
+      if (!foot) { foot = doc.createElement('div'); foot.id = 'elk-lh-foot'; doc.body.appendChild(foot); }
+      foot.className = 'elk-lh-fx elk-lh-foot';
+      foot.style.backgroundImage = 'url(\'' + String(lh.footer).replace(/"/g, '%22').replace(/'/g, '%27') + '\')';
+    } else if (foot) { foot.remove(); }
+  } catch (e) {}
+}
+
 /* يخفي غلاف المنصة وقائمتها الجانبية، ويبني شريط تبويبات موحد من تبويبات المنصة نفسها */
 function integrate(sec, fr, sampleCode) {
   let doc;
@@ -1290,7 +1342,16 @@ function integrate(sec, fr, sampleCode) {
   }
   setTimeout(sizeFrame, 30);
   killLegacy(doc);
-  setTimeout(function () { killLegacy(doc); }, 900);
+  stripDemo(doc);
+  applyLetterheadToFrame(fr);
+  setTimeout(function () { killLegacy(doc); stripDemo(doc); applyLetterheadToFrame(fr); }, 900);
+  setTimeout(function () { stripDemo(doc); applyLetterheadToFrame(fr); }, 2200);
+  try {
+    if (!doc.__elkDemoObs) {
+      doc.__elkDemoObs = new MutationObserver(function () { stripDemo(doc); });
+      doc.__elkDemoObs.observe(doc.body, { childList: true, subtree: true });
+    }
+  } catch (e) {}
   const tabs = [];
   const side = doc.querySelector('#sidebarNav');
   if (side) {

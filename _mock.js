@@ -13,4 +13,8 @@
  D['workspaces/jeddah']={name:'معمل سمارت تك',owner:'test@lab.sa'};
  D['labs/jeddah/members/test@lab.sa']={email:'test@lab.sa',name:'م. محمد',role:'gm',active:true,pages:[]};
  D['labs/jeddah/settings/main']={name:'معمل سمارت تك',codePrefix:'ST',labelSize:'58'};
+D['labs/jeddah/settings/letterhead']={
+  header:'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="800" height="90"><rect width="800" height="90" fill="%231f3a5f"/><text x="400" y="58" font-size="30" fill="white" text-anchor="middle">SMART LAB HEADER</text></svg>',
+  footer:'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="800" height="60"><rect width="800" height="60" fill="%23e2e8f0"/><text x="400" y="40" font-size="22" fill="%23334155" text-anchor="middle">SMART LAB FOOTER</text></svg>'
+};
 })();
