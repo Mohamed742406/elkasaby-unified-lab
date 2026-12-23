@@ -407,6 +407,9 @@ function addSample(rec) {
     report: rec.report || null,
     by: rec.by || (CURUSER() ? CURUSER().id : ""),
     byName: rec.byName || (CURUSER() ? (CURUSER().name || roleName(CURUSER().role)) : ""),
+    /* مالك العينة (اللي سجّلها) والمسؤول عنها دلوقتي — بيترفعوا كحقول منفصلة للقواعد */
+    ownerUid: rec.ownerUid || (window.LSSAuth && LSSAuth.uid ? LSSAuth.uid() : ""),
+    assignedUid: rec.assignedUid || "",
     created: new Date().toISOString()
   };
   DB.samples.push(sample);

@@ -24,7 +24,21 @@
     function put(v) { try { if (v === null) localStorage.removeItem(K); else localStorage.setItem(K, JSON.stringify(v)); } catch (e) {} }
     function email() { var a = get(); return String((a && a.e) || "").toLowerCase(); }
     function signedIn() { var a = get(); return !!(a && a.rt); }
-    function saveAuth(a) {
+    function jwtUid(t) {
+    try {
+      var p = String(t).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      while (p.length % 4) p += "=";
+      var j = JSON.parse(decodeURIComponent(escape(atob(p))));
+      return j.user_id || j.sub || "";
+    } catch (e) { return ""; }
+  }
+  function uid() {
+    var a = get();
+    if (a && a.u) return String(a.u);
+    if (_tok && _tok.t) { var u = jwtUid(_tok.t); if (u) { a = a || {}; a.u = u; put(a); return u; } }
+    return "";
+  }
+  function saveAuth(a) {
       var prev = get() || {};
       put({
         rt: a.refreshToken || a.refresh_token || "",
@@ -113,7 +127,7 @@
     }
 
     return {
-      cfg: C, configured: C.configured, email: email, signedIn: signedIn, token: token,
+      cfg: C, configured: C.configured, email: email, signedIn: signedIn, token: token, uid: uid,
       signInGoogle: signInGoogle, finishRedirect: finishRedirect, signOut: signOut
     };
   };

@@ -239,7 +239,16 @@ const Store = {
     if (!prof.role) throw new Error('حسابك موجود بس ناقصه الدور (role) — المدير الفني لازم يحدده. الأدوار: ' + Object.keys(CFG.roles).join(' / '));
     if (!CFG.roles[prof.role]) throw new Error('الدور المسجّل لحسابك غير معروف: «' + prof.role + '». الأدوار المسموحة: ' + Object.keys(CFG.roles).join(' / '));
     if (prof.active === false) throw new Error('الحساب موقوف — كلّم المدير الفني');
-    this.user = { email: email, name: prof.name || name || email, role: prof.role, lab: prof.lab, pages: allowedPages({ role: prof.role, pages: prof.pages || [] }) };
+    /* تثبيت رقم المستخدم (uid) على مستنده — القواعد بتسمح لصاحب المستند يكتب uid بس */
+    try {
+      var myUid = (AUTH && AUTH.uid) ? AUTH.uid() : '';
+      if (myUid && prof.uid !== myUid) {
+        await this.fsReq('lab_users/' + docId(email) + '?updateMask.fieldPaths=uid',
+          { method: 'PATCH', body: { fields: { uid: { stringValue: myUid } } } });
+        prof.uid = myUid;
+      }
+    } catch (e) { console.warn('[lab_users] تعذر تثبيت uid:', e && e.message); }
+    this.user = { email: email, uid: prof.uid || '', name: prof.name || name || email, role: prof.role, lab: prof.lab, pages: allowedPages({ role: prof.role, pages: prof.pages || [] }) };
     this.lab = prof.lab;
     LS.set('session', this.user);
     return this.user;
@@ -1240,7 +1249,9 @@ async function loadUsers() {
 }
 async function saveUser(email, rec) {
   email = String(email || '').toLowerCase().trim();
-  const rec2 = { name: rec.name || '', role: rec.role, lab: Store.lab, active: rec.active !== false, pages: rec.pages || [] };
+  const prev = (await loadUsers())[email] || {};
+  const rec2 = { name: rec.name || '', role: rec.role, lab: Store.lab, active: rec.active !== false, pages: rec.pages || [],
+                 uid: rec.uid || prev.uid || '' };
   if (!LIVE) { const all = LS.get('users', {}) || {}; all[email] = rec2; LS.set('users', all); return; }
   /* 1) مستند المستخدم اللي الدخول بيقراه  2) فهرس مختبره عشان صفحة المستخدمين */
   await Store.put('lab_users/' + email, rec2);

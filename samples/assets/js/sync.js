@@ -80,11 +80,21 @@
   function whoAmI() {
     var e = email();
     if (!e) return Promise.reject(new Error("not-signed-in"));
-    return api("GET", "sampleUsers/" + encodeURIComponent(e)).then(function (r) {
+    return A().token().then(function () {
+      return api("GET", "sampleUsers/" + encodeURIComponent(e));
+    }).then(function (r) {
       if (r.status === 404) return null;
       if (r.status !== 200) throw new Error("http " + r.status);
       var f = (r.j && r.j.fields) || {};
-      return { labId: sv(f.labId), userId: sv(f.userId), name: sv(f.name), role: sv(f.role), email: e };
+      var myUid = (A().uid && A().uid()) || "";
+      var uid = sv(f.uid);
+      /* أول دخول: نثبّت رقم المستخدم على مستنده (القواعد بتسمح لصاحب المستند يكتب uid بس) */
+      if (myUid && uid !== myUid) {
+        api("PATCH", "sampleUsers/" + encodeURIComponent(e), mask(["uid"]),
+            { fields: { uid: { stringValue: myUid } } }).catch(function () {});
+        uid = myUid;
+      }
+      return { labId: sv(f.labId), userId: sv(f.userId), name: sv(f.name), role: sv(f.role), uid: uid, email: e };
     });
   }
   function writeMember(mail, labId, role, userId, name, invite) {
@@ -276,6 +286,17 @@
     };
     if (!c) delete fields.del;
     var q = mask(c ? ["j", "upd", "by", "del"] : ["j", "upd", "by"]);
+    /* العينات: المادة والحالة والمالك والمسؤول كحقول منفصلة تقراها القواعد */
+    if (c === "samples") {
+      var v = {}; try { v = JSON.parse(j) || {}; } catch (e) {}
+      var who = me() || {};
+      fields.code        = { stringValue: String(v.no || v.code || "") };
+      fields.mat         = { stringValue: String(v.mat || "") };
+      fields.status      = { stringValue: String(v.status || "") };
+      fields.ownerUid    = { stringValue: String(v.ownerUid || who.uid || "") };
+      fields.assignedUid = { stringValue: String(v.assignedUid || "") };
+      q = mask(["j", "upd", "by", "del", "code", "mat", "status", "ownerUid", "assignedUid"]);
+    }
     return api("PATCH", path, q, { fields: fields }).then(function (r) {
       if (r.status === 403) throw new Error("denied");
       if (r.status !== 200) throw new Error("write " + r.status);

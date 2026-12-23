@@ -101,13 +101,31 @@
       return null;
     }).catch(function () { try { localStorage.removeItem("lss_g_redir"); } catch (e) {} return null; });
   }
+  /* uid الثابت بتاع المستخدم من توكن جوجل — القواعد بتقراه من مستند المستخدم */
+  function jwtUid(t) {
+    try {
+      var p = String(t).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      while (p.length % 4) p += "=";
+      var j = JSON.parse(decodeURIComponent(escape(atob(p))));
+      return j.user_id || j.sub || "";
+    } catch (e) { return ""; }
+  }
+  function uid() {
+    var a = get();
+    if (a && a.u) return String(a.u);
+    if (_tok && _tok.t) {
+      var u = jwtUid(_tok.t);
+      if (u) { a = a || {}; a.u = u; put(a); return u; }
+    }
+    return "";
+  }
   function signOut() {
     put(null);
     _tok = null;
     try { if (window.firebase && window.firebase.auth) window.firebase.auth().signOut(); } catch (e) {}
   }
   window.LSSAuth = {
-    cfg: C, configured: C.configured, email: email, name: name, signedIn: signedIn, token: token,
+    cfg: C, configured: C.configured, email: email, name: name, signedIn: signedIn, token: token, uid: uid,
     signInGoogle: signInGoogle, signOut: signOut, finishRedirect: finishRedirect
   };
 })();
