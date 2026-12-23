@@ -50,7 +50,6 @@ cd public && python3 -m http.server 8787
 ## مكان إعدادات Firebase (مكان واحد)
 - `public/app.js` في أول الملف: `CFG.firebase` (apiKey / authDomain / projectId).
 - أقسام التربة والأسفلت فيها `fbconfig.js` خاص بكل قسم — نفس القيم.
-- نظام العينات: `public/samples/assets/js/fbconfig.js`.
 
 ## ملاحظات المراجعة (ثلاث مراجعات)
 - المراجعة الأولى: 36 عمود محسوب اتأكد بالحساب اليدوي، قوائم الاختيار تتحفظ، الإجماليات، الطباعة A4، عرض الموبايل.
