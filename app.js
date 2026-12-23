@@ -1153,50 +1153,55 @@ async function viewSection(key, params) {
   const secList = samples.filter(x => sampleSection(x) === sec.key)
     .sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
 
-  const sbar = s ? '<div class="sbar"><span class="code">' + esc(sampleKey(s)) + '</span><span class="mat"><i style="background:' + sec.color + '"></i>' + esc(matName(sampleSection(s))) + '</span>' +
-      '<span class="tiny">' + esc(s.clientName || '—') + ' · ' + esc(s.projectName || '—') + ' · ' + esc((s.tests || []).join(' · ')) + '</span>' +
-      '<span class="tiny">' + (s.tests || []).filter(t => reportOf(reports, s, t)).length + '/' + (s.tests || []).length + ' نتايج</span><div class="grow"></div>' +
+  const sbar = s ? '<div class="sec-sample"><span class="code">' + esc(sampleKey(s)) + '</span>' +
+      '<span class="mat"><i style="background:' + sec.color + '"></i>' + esc(matName(sampleSection(s))) + '</span>' +
+      '<span class="tiny">' + esc(s.clientName || '—') + ' · ' + esc(s.projectName || '—') + '</span>' +
+      '<span class="tiny">' + (s.tests || []).filter(t => reportOf(reports, s, t)).length + '/' + (s.tests || []).length + ' نتايج</span>' +
+      '<div class="grow"></div>' +
       '<a class="btn sm" href="#/samples/view/' + esc(s._id) + '">كارت العينة</a>' +
-      '<a class="btn sm" href="#/report/' + encodeURIComponent(sampleKey(s)) + '">إدخال النتايج</a>' +
-      '<a class="btn sm" href="#/samples">السجل</a></div>' : '';
+      '<a class="btn sm" href="#/report/' + encodeURIComponent(sampleKey(s)) + '">إدخال النتايج</a>' : '';
 
-  const coverSec = '<div class="seccover" style="--c:' + sec.color + '">' +
-    '<div class="sc-ico">' + svg('flask', 22) + '</div>' +
-    '<div class="sc-main"><div class="sc-k">' + (isEn ? 'Section' : 'القسم') + '</div>' +
-      '<div class="sc-t">' + esc(isEn ? sec.en + ' Section' : sec.name) + '</div>' +
-      '<div class="sc-e">' + esc(isEn ? ('Tests \u00b7 ' + sec.tabs) : sec.en + ' Section') + '</div>' +
-      '<div class="sc-s">' + (isEn ? 'Each tab is a full test with its own calculations and report' : sec.tabs + ' تبويب — كل تبويب اختبار كامل بحساباته وتقريره') + '</div></div>' +
-    '<div class="sc-side"><div class="sc-n">' + secList.length + '</div><div class="sc-l">' + (isEn ? 'section samples' : 'عينات القسم') + '</div></div>' +
-  '</div>';
-
-  const regRows = secList.slice(0, 12).map(x => {
-    const done = (x.tests || []).filter(t => reportOf(reports, x, t)).length;
-    return '<tr><td class="full" data-l="الكود"><a class="code" href="#/samples/view/' + esc(x._id) + '">' + esc(sampleKey(x)) + '</a></td>' +
-      '<td data-l="العميل">' + esc(x.clientName || '—') + '</td>' +
-      '<td class="mut" data-l="المشروع">' + esc(x.projectName || '—') + '</td>' +
-      '<td data-l="الاختبارات"><span class="tiny">' + done + '/' + (x.tests || []).length + '</span> ' +
-        (x.tests || []).map(t => '<span class="chip tchk' + (reportOf(reports, x, t) ? ' ok' : '') + '">' + esc(t) + '</span>').join(' ') + '</td>' +
-      '<td data-l="الحالة">' + badge(sampleStatus(x, reports)) + '</td>' +
-      '<td style="white-space:nowrap"><a class="btn sm" href="#/section/' + sec.key + '?sample=' + encodeURIComponent(sampleKey(x)) + '">فتح في القسم</a></td></tr>';
-  }).join('');
-
-  const regCard = '<div class="card" style="margin-bottom:12px"><div class="card-h">' + svg('list', 15) +
-    '<span>عينات القسم من السجل</span><div class="grow"></div><span class="tiny">' + secList.length + ' عينة</span>' +
-    '<a class="btn sm pri" href="#/samples/new?m=' + sec.key + '">' + svg('plus', 14) + ' عينة جديدة</a></div>' +
-    '<div class="tblwrap"><table class="tbl resp"><thead><tr><th>الكود</th><th>العميل</th><th>المشروع</th><th>الاختبارات</th><th>الحالة</th><th>خيارات</th></tr></thead><tbody>' +
-    (regRows || '<tr><td colspan="6" class="empty">مفيش عينات في القسم ده — سجّل عينة جديدة</td></tr>') + '</tbody></table></div></div>';
-
-  const body = coverSec + regCard +
-    '<div class="frame-wrap">' + sbar +
-    '<div class="tabrow" id="tabRow"></div>' +
-    '<div class="frame"><iframe id="fr" src="' + sec.entry + '" title="' + esc(sec.name) + '"></iframe></div></div>';
+  const body = '<div class="sec-page">' +
+    '<div class="sec-top">' +
+      '<div class="sec-name">' + svg('flask', 16) + '<b>' + esc(sec.name) + '</b><span class="tiny">' + esc(sec.en) + ' · ' + sec.tabs + ' اختبار</span></div>' +
+      '<div class="grow"></div>' +
+      '<a class="btn sm" href="#/samples?m=' + sec.key + '">' + svg('list', 14) + ' عينات القسم (' + secList.length + ')</a>' +
+      '<a class="btn sm pri" href="#/samples/new?m=' + sec.key + '">' + svg('plus', 14) + ' عينة جديدة</a>' +
+    '</div>' +
+    sbar +
+    '<div class="sec-shell">' +
+      '<aside class="sec-side">' +
+        '<div class="sec-side-h">' + svg('list', 14) + ' اختبارات القسم</div>' +
+        '<div class="sec-tests" id="testList"></div>' +
+      '</aside>' +
+      '<div class="sec-main">' +
+        '<div class="sec-mbar"><select class="in" id="testSel" aria-label="اختبار"></select></div>' +
+        '<div class="sec-frame"><iframe id="fr" src="' + sec.entry + '" title="' + esc(sec.name) + '"></iframe></div>' +
+      '</div>' +
+    '</div></div>';
   $('#app').innerHTML = layout('section:' + sec.key, body, { labName: settings.name });
+  document.body.classList.add('sec-open');
   bindChrome();
   const fr = $('#fr');
   const runIntegrate = () => { try { integrate(sec, fr, s); } catch (e) {} };
-  fr.onload = runIntegrate;
+  /* موبايل: الصفحة كلها بتسكرول مرة واحدة — بنظبط طول الإطار على طول المحتوى */
+  const fitFrame = () => {
+    if (!document.body.contains(fr)) { window.__secFit = null; return; }
+    if (window.innerWidth > 900) { fr.style.height = ''; return; }
+    try {
+      const d = fr.contentDocument; if (!d) return;
+      const h = Math.max(d.documentElement ? d.documentElement.scrollHeight : 0, d.body ? d.body.scrollHeight : 0);
+      if (h > 200) fr.style.height = (h + 10) + 'px';
+    } catch (e) {}
+  };
+  window.__secFit = fitFrame;
+  if (!window.__secFitBound) {
+    window.__secFitBound = 1;
+    window.addEventListener('resize', () => { clearTimeout(window.__secFitT); window.__secFitT = setTimeout(() => { if (window.__secFit) window.__secFit(); }, 250); });
+  }
+  fr.onload = () => { runIntegrate(); setTimeout(fitFrame, 300); setTimeout(fitFrame, 1200); setTimeout(fitFrame, 2600); };
   [200, 700, 1600, 3000].forEach(ms => setTimeout(() => {
-    const row = $('#tabRow');
+    const row = $('#testList');
     if (row && !row.children.length) runIntegrate();
   }, ms));
 }
@@ -1270,16 +1275,7 @@ function trChip(txt, key) {
 }
 
 /* يضبط ارتفاع إطار القسم على الموبايل بحيث يظهر المحتوى كاملًا وقابلًا للتمرير */
-function sizeFrame() {
-  const w = document.querySelector('.frame');
-  const f = document.querySelector('#fr');
-  if (!w || !f) return;
-  if (window.innerWidth > 900) { w.style.height = ''; w.style.minHeight = ''; f.style.height = ''; return; }
-  const top = Math.round(w.getBoundingClientRect().top + window.pageYOffset);
-  const h = Math.max(440, Math.round(window.innerHeight - top - 10));
-  w.style.height = h + 'px'; w.style.minHeight = '0';
-  f.style.height = h + 'px'; f.style.width = '100%';
-}
+function sizeFrame() { /* الارتفاع بقى من flex — مفيش قياس يدوي */ }
 
 /* يخفي غلاف المنصة وقائمتها الجانبية، ويبني شريط تبويبات موحد من تبويبات المنصة نفسها */
 function integrate(sec, fr, sampleCode) {
@@ -1322,24 +1318,33 @@ function integrate(sec, fr, sampleCode) {
     ['ecp.html', 'bs.html', 'astm.html', 'din.html'].forEach((h, i) => tabs.push({ href: h, label: ['ECP', 'BS', 'ASTM', 'DIN'][i], kind: 'page' }));
   }
   const cur = (fr.getAttribute('src') || '').split('/').pop();
-  const row = $('#tabRow');
-  if (row) {
-    row.innerHTML = tabs.slice(0, 30).map((t, i) =>
-      '<button class="tabchip' + ((t.kind === 'page' && t.href === cur) ? ' on' : '') + '" data-i="' + i + '">' + esc(cleanLabel(trChip(t.label, sec.key))) + '</button>').join('');
-    $$('.tabchip', row).forEach(b => b.onclick = () => {
-      const t = tabs[+b.getAttribute('data-i')];
-      $$('.tabchip', row).forEach(x => x.classList.remove('on')); b.classList.add('on');
-      if (t.kind === 'btn') { const el = doc.getElementById(t.id); if (el) el.click(); }
-      else { fr.setAttribute('src', 'sections/' + sec.key + '/' + t.href); }
-      if (window.ELK_LANG && ELK_LANG.get() === 'en') {
-        [120, 400, 900, 1600, 2600].forEach(ms => setTimeout(function () {
-          try {
-            const d2 = fr.contentDocument;
-            if (d2 && d2.body) { ELK_LANG.apply(d2.body, ELK_LANG.map[sec.key]); killLegacy(d2); sizeFrame(); }
-          } catch (e) {}
-        }, ms));
-      }
-    });
+  const listEl = $('#testList'), selEl = $('#testSel');
+  function pick(i) {
+    const t = tabs[i]; if (!t) return;
+    $$('.sec-test', listEl || document).forEach(x => x.classList.toggle('on', +x.getAttribute('data-i') === i));
+    if (selEl) selEl.value = String(i);
+    if (t.kind === 'btn') { const el = doc.getElementById(t.id); if (el) el.click(); }
+    else { fr.setAttribute('src', 'sections/' + sec.key + '/' + t.href); }
+    try { if (window.innerWidth <= 900) window.scrollTo(0, 0); } catch (e) {}
+    if (window.ELK_LANG && ELK_LANG.get() === 'en') {
+      [120, 400, 900, 1600, 2600].forEach(ms => setTimeout(function () {
+        try {
+          const d2 = fr.contentDocument;
+          if (d2 && d2.body) { ELK_LANG.apply(d2.body, ELK_LANG.map[sec.key]); killLegacy(d2); }
+        } catch (e) {}
+      }, ms));
+    }
+  }
+  if (listEl) {
+    listEl.innerHTML = tabs.slice(0, 30).map((t, i) =>
+      '<button type="button" class="sec-test' + ((t.kind === 'page' && t.href === cur) ? ' on' : '') + '" data-i="' + i + '">' +
+      '<span class="st-n">' + (i + 1) + '</span><span class="st-t">' + esc(cleanLabel(trChip(t.label, sec.key))) + '</span></button>').join('');
+    $$('.sec-test', listEl).forEach(btn => btn.onclick = () => pick(+btn.getAttribute('data-i')));
+  }
+  if (selEl) {
+    selEl.innerHTML = tabs.slice(0, 30).map((t, i) =>
+      '<option value="' + i + '"' + ((t.kind === 'page' && t.href === cur) ? ' selected' : '') + '>' + esc(cleanLabel(trChip(t.label, sec.key))) + '</option>').join('');
+    selEl.onchange = () => pick(+selEl.value);
   }
   if (window.ELK_LANG && ELK_LANG.get() === 'en') {
     try { ELK_LANG.apply(doc.body, ELK_LANG.map[sec.key]); } catch (e) {}
@@ -1366,7 +1371,7 @@ function integrate(sec, fr, sampleCode) {
       try {
         const d2 = fr.contentDocument;
         if (!d2 || !d2.body) return;
-        const rw = document.querySelector('#tabRow');
+        const rw = document.querySelector('#testList');
         if (rw && !rw.children.length && !fr.__elkRetry) {
           fr.__elkRetry = 1;
           try { integrate(sec, fr, sampleCode); } catch (e) {}
@@ -1839,6 +1844,7 @@ async function viewPerms(params) {
 
 /* ------------------------------------------------------------------- router */
 async function route() {
+  document.body.classList.remove('sec-open');
   (window.__elkSweeps || []).forEach(function (id) { clearInterval(id); });
   window.__elkSweeps = [];
   const h = location.hash.replace(/^#/, '') || '/home';
