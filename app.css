@@ -220,7 +220,7 @@ label.f span{display:block;font-size:11.5px;font-weight:700;color:#5b6b84;margin
   .sgrid{grid-template-columns:1fr}
   .hgrid label.f{margin-bottom:4px}
   .hgrid label.f span{font-size:10.5px}
-  .tblwrap .tbl{min-width:520px}
+  .tblwrap .tbl{min-width:0}
 }
 
 .tabrow{display:flex;gap:6px;overflow-x:auto;padding:0 2px 8px;scrollbar-width:thin}
@@ -325,4 +325,57 @@ html[dir="ltr"] .sbar .grow{margin-inline-start:auto}
   .topbar .mbar{order:1}
   .topbar .grow{display:none}
   .topbar .tools{order:2;flex:1 1 100%;justify-content:flex-end;gap:6px}
+}
+
+/* ===================== سجل العينات: شيبس الاختبارات وخياراتها ===================== */
+.chip.tchk{font-family:'Cairo',sans-serif;letter-spacing:0}
+.chip.tchk.ok{background:#e9f5ef;border-color:#cfe9dc;color:#1f6b4d}
+.tbox{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:#fff;cursor:pointer;font-size:12px;font-weight:600}
+.tbox:hover{background:#f6f8fc}
+.tbox.on{border-color:#a9c4e8;background:#eef3fa;color:var(--navy)}
+.tbox input{width:15px;height:15px;accent-color:var(--navy);margin:0}
+.tbox b{font-weight:800}
+div.f{display:block;margin-bottom:10px}
+div.f>span{display:block;font-size:11.5px;font-weight:700;color:#5b6b84;margin-bottom:4px}
+div.f>b{font-weight:700;font-size:12.5px;color:var(--ink)}
+.elkt{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f2f45;color:#fff;padding:9px 16px;border-radius:10px;
+  font:700 12.5px 'Cairo',sans-serif;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.25);display:none;max-width:90vw;text-align:center}
+.elkt.err{background:#9c3b33}
+.tblwrap{overflow:auto}
+@media (max-width:900px){
+  .tbox{padding:5px 8px;font-size:11.5px}
+  .card .toolbar .in{max-width:none!important}
+}
+
+/* ===================== مساحات العمل: صور وكليشيه ===================== */
+.wsbtn{gap:7px;max-width:230px}
+.wsbtn .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsdot{width:8px;height:8px;border-radius:50%;background:#7fd1a3;display:inline-block;flex:0 0 8px}
+.imgprev{border:1px dashed var(--line);border-radius:10px;min-height:64px;display:grid;place-items:center;padding:6px;background:#fbfcfe;font-size:11px;color:var(--muted)}
+.imgprev img{max-width:100%;max-height:110px;display:block}
+.lhprev img{max-height:150px}
+.lhprint{display:none}
+@media (max-width:900px){
+  .wsbtn{max-width:130px}
+  .wsbtn .lbl{font-size:11px}
+}
+@media print{
+  @page{size:A4;margin:26mm 11mm 22mm}
+  .lhprint{display:block}
+  .lhprint .lh-h{position:fixed;top:-24mm;left:0;right:0;height:24mm;overflow:hidden;z-index:5}
+  .lhprint .lh-h img{width:100%;display:block}
+  .lhprint .lh-f{position:fixed;bottom:-20mm;left:0;right:0;height:20mm;overflow:hidden;z-index:5}
+  .lhprint .lh-f img{width:100%;display:block}
+  .ph-logo{max-height:15mm;max-width:42mm;display:block;margin-bottom:1mm}
+  .ph-contact{font-size:9.5px;color:#333;text-align:center;margin-top:2px}
+}
+
+/* الجداول على الموبايل: صف كارت مفتوح بدون سكرول أفقي */
+@media (max-width:900px){
+  .tblwrap{overflow:visible}
+  .tbl.resp{min-width:0;width:100%}
+  .tbl.resp tbody td{flex-wrap:wrap;gap:6px;text-align:left}
+  .tbl.resp tbody td[data-l="خيارات"]{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;padding-top:6px}
+  .tbl.resp tbody td[data-l="خيارات"]:before{width:100%}
+  .tbl.resp tbody td .chip{white-space:normal}
 }

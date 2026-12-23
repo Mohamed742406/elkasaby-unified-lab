@@ -24,17 +24,18 @@ const CFG = {
   matLetter: { soil:'S', asphalt:'A', concrete:'C', plate:'P' },
   pages: {
     home:'لوحة التحكم', samples:'سجل العينات', clients:'العملاء والمشاريع', users:'المستخدمون والصلاحيات',
-    settings:'الإعدادات والقوائم', soil:'قسم التربة', asphalt:'قسم الأسفلت', concrete:'قسم الخرسانة', plate:'قسم التحميل'
+    settings:'الإعدادات والقوائم', workspace:'بيانات المساحة', workspaces:'مساحات العمل',
+    soil:'قسم التربة', asphalt:'قسم الأسفلت', concrete:'قسم الخرسانة', plate:'قسم التحميل'
   },
   pageGroups: [
     { t:'الرئيسية', pages:['home'] },
     { t:'السجلات المشتركة', pages:['samples','clients'] },
     { t:'الأقسام', pages:['soil','asphalt','concrete','plate'] },
-    { t:'الإدارة', pages:['users','settings'] }
+    { t:'الإدارة', pages:['users','settings','workspace','workspaces'] }
   ],
   roles: {
-    gm:             { label:'المدير العام',                 pages:['home','samples','clients','users','settings','soil','asphalt','concrete','plate'] },
-    tech_manager:   { label:'المدير الفني',                 pages:['home','samples','clients','users','settings','soil','asphalt','concrete','plate'] },
+    gm:             { label:'المدير العام',                 pages:['home','samples','clients','users','settings','workspace','workspaces','soil','asphalt','concrete','plate'] },
+    tech_manager:   { label:'المدير الفني',                 pages:['home','samples','clients','users','settings','workspace','workspaces','soil','asphalt','concrete','plate'] },
     qc_manager:     { label:'مدير الجودة',                  pages:['home','samples','clients','soil','asphalt','concrete','plate'] },
     lab_supervisor: { label:'مشرف المختبر',                 pages:['home','samples','clients','soil','asphalt','concrete','plate'] },
     sample_clerk:   { label:'مسؤول استلام وتسجيل العينات',   pages:['home','samples'] },
@@ -155,21 +156,8 @@ const LS = {
   set(k, v) { localStorage.setItem('elk_u_' + k, JSON.stringify(v)); }
 };
 
-/* ---- sample label (thermal): the size lives in the samples register on this origin ---- */
-const LBL_DB_KEY = 'samples_system_v2';
-function labelDb() { try { return JSON.parse(localStorage.getItem(LBL_DB_KEY) || 'null'); } catch (e) { return null; } }
-function labelLab() {
-  const db = labelDb();
-  if (!db || !Array.isArray(db.labs) || !db.labs.length) return null;
-  return db.labs.find(l => l.id === db.activeLabId) || db.labs[0];
-}
-function labelSize() { const l = labelLab(); return (l && l.labelSize === '80') ? '80' : '58'; }
-function setLabelSize(v) {
-  const db = labelDb(), l = labelLab();
-  if (!l) return false;
-  l.labelSize = v === '80' ? '80' : '58';
-  try { localStorage.setItem(LBL_DB_KEY, JSON.stringify(db)); return true; } catch (e) { return false; }
-}
+/* ---- مقاس لابل العينة محفوظ في بيانات المختبر على الحساب ---- */
+function labelSizeOf(settings) { return settings && settings.labelSize === '80' ? '80' : '58'; }
 
 const Store = {
   mode: LIVE ? 'firestore' : 'demo',
@@ -233,13 +221,25 @@ const Store = {
   async attachProfile(email, name) {
     email = String(email || '').toLowerCase().trim();
     const prof = await this.profileOf(email);
-    if (!prof) throw new Error('الإيميل ' + email + ' مش مسجّل في أي مختبر — اطلب من المدير الفني يضيف إيميلك الأول.');
-    /* الحقول بالإنجليزي: lab / role / name / active — أي أسماء تانية مش بتتقرأ */
-    if (!prof.lab) throw new Error('حسابك موجود بس ناقصه ربط المختبر — المدير الفني لازم يحدد المختبر (lab) والدور (role).');
-    if (!prof.role) throw new Error('حسابك موجود بس ناقصه الدور (role) — المدير الفني لازم يحدده. الأدوار: ' + Object.keys(CFG.roles).join(' / '));
-    if (!CFG.roles[prof.role]) throw new Error('الدور المسجّل لحسابك غير معروف: «' + prof.role + '». الأدوار المسموحة: ' + Object.keys(CFG.roles).join(' / '));
-    if (prof.active === false) throw new Error('الحساب موقوف — كلّم المدير الفني');
-    /* تثبيت رقم المستخدم (uid) على مستنده — القواعد بتسمح لصاحب المستند يكتب uid بس */
+    if (!prof) throw new Error('الإيميل ' + email + ' مش مضاف في أي مساحة عمل — اطلب من مدير المساحة يضيف إيميلك.');
+    if (prof.active === false) throw new Error('الحساب موقوف — كلّم مدير المساحة');
+    /* مساحات المستخدم: خريطة {معرّف المساحة: الدور} — والحسابات القديمة عندها lab + role بس */
+    let labs = (prof.labs && typeof prof.labs === 'object') ? prof.labs : null;
+    if (!labs || !Object.keys(labs).length) labs = (prof.lab && prof.role) ? { [prof.lab]: prof.role } : null;
+    if (!labs) throw new Error('حسابك مش مربوط بمساحة عمل — مدير المساحة لازم يضيفك فيها.');
+    const active = (prof.lab && labs[prof.lab]) ? prof.lab : Object.keys(labs)[0];
+    let role = labs[active];
+    /* الدور الرسمي من مستند عضوية المساحة؛ ولو مش موجود (حساب قديم) ننشئه مرة واحدة */
+    try {
+      const m = await this.docOr404('labs/' + active + '/members/' + docId(email));
+      if (m && m.role) role = m.role;
+      else if (['gm', 'tech_manager'].indexOf(role) >= 0) {
+        await this.put('labs/' + active + '/members/' + docId(email), {
+          email: email, name: prof.name || name || '', role: role, active: true, pages: [], joinedAt: new Date().toISOString()
+        });
+      }
+    } catch (e) {}
+    if (!CFG.roles[role]) throw new Error('الدور المسجّل لحسابك غير معروف: «' + role + '». الأدوار المسموحة: ' + Object.keys(CFG.roles).join(' / '));
     try {
       var myUid = (AUTH && AUTH.uid) ? AUTH.uid() : '';
       if (myUid && prof.uid !== myUid) {
@@ -248,9 +248,12 @@ const Store = {
         prof.uid = myUid;
       }
     } catch (e) { console.warn('[lab_users] تعذر تثبيت uid:', e && e.message); }
-    this.user = { email: email, uid: prof.uid || '', name: prof.name || name || email, role: prof.role, lab: prof.lab, pages: allowedPages({ role: prof.role, pages: prof.pages || [] }) };
-    this.lab = prof.lab;
+    this.user = { email: email, uid: prof.uid || '', name: prof.name || name || email, role: role, lab: active, labs: labs, pages: allowedPages({ role: role, pages: prof.pages || [] }) };
+    this.lab = active;
     LS.set('session', this.user);
+    try {
+      if (prof.lab !== active) await this.fsReq('lab_users/' + docId(email) + '?updateMask.fieldPaths=lab', { method: 'PATCH', body: { fields: { lab: { stringValue: active } } } });
+    } catch (e) {}
     return this.user;
   },
   async resume() {
@@ -321,7 +324,7 @@ const Store = {
   /* counters: labs/{lab}/counters/{YY-DDD} */
   async nextSampleCode(material) {
     const d = new Date(); const yy = pad(d.getFullYear() % 100, 2); const doy = pad(dayOfYear(d), 3);
-    const base = 'ST-' + CFG.matLetter[material] + '-' + yy + '-' + doy;
+    const base = (LABPREFIX || 'ST') + '-' + CFG.matLetter[material] + '-' + yy + '-' + doy;
     const key = yy + '-' + doy + '-' + material;
     const path = 'labs/' + this.lab + '/counters/' + key;
     const cur = await this.get(path);
@@ -331,146 +334,40 @@ const Store = {
   }
 };
 
-/* -------------------------------------------------------------------- seed */
-function seedDemo() {
-  if (LS.get('seeded', false)) return;
-  const U = {
-    'mohamed@elkasaby.com': { name:'محمد أحمد', role:'gm', lab:'jeddah', active:true },
-    'tech@elkasaby.com':    { name:'م. سامي الحربي', role:'tech_manager', lab:'jeddah', active:true },
-    'clerk@elkasaby.com':   { name:'أ. عبدالله العمري', role:'sample_clerk', lab:'jeddah', active:true },
-    'techlab@elkasaby.com': { name:'أ. يوسف الأنصاري', role:'lab_tech', lab:'jeddah', active:true },
-    'site@elkasaby.com':    { name:'أ. ماجد الغامدي', role:'site_tech', lab:'jeddah', active:true },
-    'lab@elkasaby.com':     { name:'أ. يوسف الأنصاري', role:'lab_supervisor', lab:'jeddah', active:true },
-    'qc@elkasaby.com':      { name:'م. ريم الزهراني', role:'qc_manager', lab:'jeddah', active:true },
-    'riyadh@elkasaby.com':  { name:'م. فهد القحطاني', role:'gm', lab:'riyadh', active:true }
-  };
-  LS.set('users', U);
-  const db = {};
-  const L = 'labs/jeddah/';
-  const clients = [
-    { _id:'cl1', name:'شركة البناء الحديث للمقاولات', contact:'م. طارق الشريف', phone:'012 234 5678' },
-    { _id:'cl2', name:'مؤسسة جبال السروات', contact:'م. علي الزهراني', phone:'055 123 4567' },
-    { _id:'cl3', name:'شركة الطرق المتحدة', contact:'م. حسن الدوسري', phone:'056 998 1122' },
-    { _id:'cl4', name:'أمانة الطائف', contact:'م. سعد العتيبي', phone:'012 745 3300' }
-  ];
-  clients.forEach(c => db[L + 'clients/' + c._id] = c);
-  const projects = [
-    { _id:'pr1', clientId:'cl1', name:'أبراج الواجهة — المرحلة 2', owner:'شركة الواجهة العقارية', consultant:'مكتب البناء الاستشاري', contractor:'البناء الحديث', site:'جدة — طريق الملك', start:'2026-09-01', months:'18', tests:{ concrete:['C39','C127','C136'], soil:['D6913','D4318'], asphalt:[], plate:[] } },
-    { _id:'pr2', clientId:'cl2', name:'توسعة طريق الهدا — قطاع 3', owner:'وزارة النقل', consultant:'دار الهندسة', contractor:'جبال السروات', site:'الطائف — الهدا', start:'2026-07-15', months:'10', tests:{ soil:['D6913','D4318','D1883'], asphalt:['D6927','C136'], concrete:['C39'], plate:['ECP'] } },
-    { _id:'pr3', clientId:'cl3', name:'طريق الملك فهد — طبقة سطحية', owner:'أمانة جدة', consultant:'مكتب الطرق', contractor:'الطرق المتحدة', site:'جدة — الملك فهد', start:'2026-10-01', months:'6', tests:{ asphalt:['D6927','C136','D2726'], soil:[], concrete:[], plate:[] } },
-    { _id:'pr4', clientId:'cl4', name:'طريق الردف — 1', owner:'أمانة الطائف', consultant:'إدارة المشاريع', contractor:'مؤسسة الردف', site:'الطائف', start:'2026-11-10', months:'8', tests:{ plate:['DIN'], asphalt:['D6927'], soil:['D6913'], concrete:[] } }
-  ];
-  projects.forEach(p => db[L + 'projects/' + p._id] = p);
-  const samples = [
-    { _id:'s1', code:'ST-C-26-337', material:'concrete', clientId:'cl1', projectId:'pr1', tests:['C39','C127'], status:'testing', createdAt:'2026-12-21', by:'أ. عبدالله العمري' },
-    { _id:'s2', code:'ST-S-26-341', material:'soil', clientId:'cl2', projectId:'pr2', tests:['D6913','D4318'], status:'received', createdAt:'2026-12-21', by:'أ. عبدالله العمري' },
-    { _id:'s3', code:'ST-A-26-335', material:'asphalt', clientId:'cl3', projectId:'pr3', tests:['D6927','C136'], status:'done', createdAt:'2026-12-20', by:'م. سامي الحربي' },
-    { _id:'s4', code:'ST-P-26-329', material:'plate', clientId:'cl4', projectId:'pr4', tests:['DIN'], status:'reported', createdAt:'2026-12-19', by:'م. سامي الحربي' },
-    { _id:'s5', code:'ST-C-26-338', material:'concrete', clientId:'cl1', projectId:'pr1', tests:['C39'], status:'received', createdAt:'2026-12-21', by:'أ. عبدالله العمري' }
-  ];
-  samples.forEach(s => db[L + 'samples/' + s._id] = s);
-  const refs = {
-    technicians:['أ. عبدالله العمري','أ. ماجد الغامدي','أ. يوسف الأنصاري'],
-    engineers:['م. سامي الحربي','م. أحمد الشهري','م. ريم الزهراني'],
-    consultants:['مكتب البناء الاستشاري','دار الهندسة','مكتب الطرق','إدارة المشاريع'],
-    owners:['شركة الواجهة العقارية','وزارة النقل','أمانة جدة','أمانة الطائف'],
-    contractors:['شركة البناء الحديث للمقاولات','مؤسسة جبال السروات','شركة الطرق المتحدة','مؤسسة الردف'],
-    backfill:['رمل','بحص','تربة طبيعية','ردم مختار'],
-    plateDia:['300 مم','450 مم','600 مم','760 مم'],
-    titles:['فني مختبر','فني موقع','مشرف مختبر','مسؤول استلام وتسجيل العينات','مدير جودة','مدير فني','مدير عام']
-  };
-  Object.keys(refs).forEach(k => db['labs/jeddah/refs/' + k] = { items: refs[k] });
-  projects.forEach(p => {
-    db[L + 'projects/' + p._id].header = {
-      owner: p.owner, consultant: p.consultant, contractor: p.contractor, site: p.site,
-      material: 'Sub Base', testLocation: 'أسفل منسوب التأسيس',
-      technician: 'أ. عبدالله العمري', preparer: 'م. سامي الحربي',
-      longitude: '40.4183', latitude: '21.2703', temperature: '29', humidity: '45', elevation: '12'
-    };
-  });
-  db['labs/jeddah/settings/main'] = { name:'معمل جدة الرئيسي', city:'جدة', codePrefix:'ST' };
-  db['labs/riyadh/settings/main'] = { name:'فرع الرياض', city:'الرياض', codePrefix:'ST' };
-  db['labs/riyadh/samples/r1'] = { code:'ST-C-26-101', material:'concrete', clientId:'', projectId:'', tests:['C39'], status:'received', createdAt:'2026-12-15', by:'م. فهد القحطاني' };
-  LS.set('db', db);
-  LS.set('seeded', true);
-}
-
-
-/* ===== مصدر بيانات العينات: نظام إدارة العينات (قراءة فقط) ===== */
-const SRC_KEY = 'samples_system_v2';
-/* لو قاعدة نظام العينات لسه ما اتفتحتش في المتصفح، نفتحها مرة في إطار مخفي
-   عشان تبذر بياناتها الافتراضية، وبعدها نعيد رسم الشاشة. */
-function ensureSourceDB(cb) {
-  if (localStorage.getItem(SRC_KEY)) { if (cb) cb(); return; }
-  const f = document.createElement('iframe');
-  f.style.cssText = 'position:absolute;width:0;height:0;border:0;opacity:0;pointer-events:none';
-  f.src = 'samples/index.html';
-  let done = false;
-  f.onload = () => setTimeout(() => {
-    if (done) return; done = true;
-    try { if (f.contentWindow && f.contentWindow.saveDB) f.contentWindow.saveDB(); } catch (e) {}
-    try { f.remove(); } catch (e) {}
-    if (cb) cb();
-  }, 1500);
-  document.body.appendChild(f);
-  setTimeout(() => { if (!done) { done = true; try { f.remove(); } catch (e) {} if (cb) cb(); } }, 6000);
-}
-
-/* بيانات تجريبية لنظام العينات — تتحقن مرة واحدة بس لو القاعدة فاضية */
-function seedSourceDemo() {
-  if (localStorage.getItem('elk_src_demo_seeded')) return;
-  let db = null;
-  try { db = JSON.parse(localStorage.getItem(SRC_KEY) || 'null'); } catch (e) { db = null; }
-  if (!db || !Array.isArray(db.labs) || !db.labs.length) return;
-  if ((db.samples || []).length) { localStorage.setItem('elk_src_demo_seeded', '1'); return; }
-  const lab = db.labs[0];
-  lab.nameAr = (lab.nameAr && lab.nameAr !== 'مختبر بدون اسم') ? lab.nameAr : 'معمل جدة الرئيسي';
-  lab.nameEn = 'Elkasaby Lab';
-  lab.prefix = lab.prefix || 'ST';
-  lab.clients = lab.clients || [];
-  if (!lab.clients.length) {
-    lab.clients.push({ id:'cl1', name:'شركة الواجهة العقارية', contact:'م. خالد العمري', phone:'0551234567' });
-    lab.clients.push({ id:'cl2', name:'وزارة النقل', contact:'م. فهد القحطاني', phone:'0559876543' });
-    lab.clients.push({ id:'cl3', name:'أمانة جدة', contact:'م. سارة الزهراني', phone:'0553344556' });
-    lab.clients.push({ id:'cl4', name:'أمانة الطائف', contact:'م. تركي الشهري', phone:'0557788990' });
-  }
-  const today = new Date().toISOString().slice(0, 10);
-  const mk = (mat, letter, seq, proj, client, tests, status) => ({
-    id: 'sd' + seq, no: 'ST-' + letter + '-26-' + seq, code: 'ST-' + letter + '-26-' + seq, labId: lab.id, mat: mat, date: today,
-    cast: today, time: '09:30', project: proj, client: client, tests: tests,
-    site: 'جدة', sampler: 'أ. عبدالله العمري', desc: 'عينة تجريبية', qty: '3', remarks: '',
-    custom: {}, spec: {}, photos: [], status: status
-  });
-  db.samples = [
-    mk('C','C',337,'أبراج الواجهة — المرحلة 2','شركة الواجهة العقارية',['C39','C127'],'lab'),
-    mk('S','S',341,'توسعة طريق الهدا — قطاع 3','وزارة النقل',['D6913','D4318'],'site'),
-    mk('A','A',335,'طريق الملك فهد — طبقة سطحية','أمانة جدة',['D6927','C136'],'done'),
-    mk('P','P',329,'طريق الردف — 1','أمانة الطائف',['DIN'],'done'),
-    mk('C','C',338,'أبراج الواجهة — المرحلة 2','شركة الواجهة العقارية',['C39'],'site'),
-    mk('S','S',342,'توسعة طريق الهدا — قطاع 3','وزارة النقل',['D1883','D1557'],'done')
-  ];
-  localStorage.setItem(SRC_KEY, JSON.stringify(db));
-  localStorage.setItem('elk_src_demo_seeded', '1');
-}
-
-function readSamplesDB() {
-  try {
-    const raw = localStorage.getItem(SRC_KEY);
-    if (!raw) return { samples: [], lab: null, clients: [] };
-    const db = JSON.parse(raw);
-    const lab = (db.labs || []).find(l => l.id === db.activeLabId) || (db.labs || [])[0] || null;
-    return { samples: db.samples || [], lab: lab, clients: (lab && lab.clients) || [], db: db };
-  } catch (e) { return { samples: [], lab: null, clients: [] }; }
-}
+/* ===== سجل العينات — مصدر واحد للبيانات على حسابك في فايربيز =====
+   كل عينة مستند في labs/{lab}/samples فيه: الكود + المادة + الاختبارات المطلوبة + بيانات العينة،
+   والنتايج في labs/{lab}/reports/{code}__{test}. مفيش أي بيانات تجريبية ومفيش تخزين على الجهاز. */
 const MAT2SEC = { C: 'concrete', S: 'soil', A: 'asphalt', P: 'plate' };
-function sampleSection(sm) { return MAT2SEC[sm.mat] || 'concrete'; }
-function sampleTestLabels(sm, lab) {
-  const dict = {};
-  const T = (lab && lab.tests) || {};
-  ['C', 'S', 'A'].forEach(k => (T[k] || []).forEach(t => dict[t.id] = t.ar || t.en || t.id));
-  return (sm.tests || []).map(t => dict[t] || t);
+let LABPREFIX = 'ST';
+
+/* أي بيانات ديمو اتحفظت على الجهاز من النسخ القديمة تتشال مرة واحدة */
+function cleanLegacyStorage() {
+  try {
+    ['samples_system_v2', 'samples_system_v1', 'elk_src_demo_seeded', 'elk_u_db', 'elk_u_seeded',
+      'lss_sync_base', 'lss_sync_conf', 'lss_me', 'lss_auth'].forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
 }
-function sampleKey(sm) { return sm.code || ('#' + (sm.id || '')); }
+
+function sampleSection(sm) { return sm.material || MAT2SEC[sm.mat] || 'concrete'; }
+function sampleDate(sm) { return String(sm.date || sm.createdAt || '').slice(0, 10); }
+function sampleKey(sm) { return sm.code || sm._id || ''; }
+function matName(k) { return CFG.materials[k] || k; }
+function testTitle(code) { const T = (typeof TEST_SPECS !== 'undefined' ? TEST_SPECS : {}); const sp = T[code]; return sp ? sp.title : ''; }
+function testsFor(material) {
+  const T = (typeof TEST_SPECS !== 'undefined' ? TEST_SPECS : {}), M = (typeof TEST_MAT !== 'undefined' ? TEST_MAT : {});
+  return Object.keys(T).filter(k => (M[k] || 'concrete') === material);
+}
+function sampleTestLabels(sm) { return (sm.tests || []).slice(); }
+function reportIdOf(sm, test) { return sampleKey(sm) + '__' + test; }
+function reportOf(reports, sm, test) { return (reports || []).find(r => r._id === reportIdOf(sm, test)) || null; }
+function sampleStatus(sm, reports) {
+  const tests = sm.tests || [];
+  const done = tests.filter(t => reportOf(reports, sm, t)).length;
+  if (!tests.length) return 'received';
+  if (done === 0) return sm.status === 'testing' ? 'testing' : 'received';
+  if (done === tests.length) return sm.status === 'reported' ? 'reported' : 'done';
+  return 'testing';
+}
 function arPlural(n, one, two, few, many) {
   const k = Math.abs(n) % 100, k1 = k % 10;
   if (n === 1) return one;
@@ -478,11 +375,342 @@ function arPlural(n, one, two, few, many) {
   if (k1 >= 3 && k1 <= 10 && !(k >= 11 && k <= 99)) return few;
   return many;
 }
-function dmy(iso) { const v = (iso || '').slice(0, 10); const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? (m[3] + '/' + m[2] + '/' + m[1]) : v; }
-function sampleDate(sm) { return (sm.date || '').slice(0, 10); }
-function sampleStatus(sm) {
-  const st = sm.status || 'site';
-  return st === 'site' ? 'received' : (st === 'lab' || st === 'testing' ? 'testing' : (st === 'done' ? 'done' : 'reported'));
+function dmy(iso) { const v = String(iso || '').slice(0, 10); const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? (m[3] + '/' + m[2] + '/' + m[1]) : v; }
+
+/* كود العينة: ST-C-26-337 — بادئة + حرف المادة + السنة + يوم السنة، والتاني في نفس اليوم -1 وهكذا */
+function codeBase(material, d) {
+  d = d || new Date();
+  return (LABPREFIX || 'ST') + '-' + CFG.matLetter[material] + '-' + pad(d.getFullYear() % 100, 2) + '-' + pad(dayOfYear(d), 3);
+}
+async function peekSampleCode(material) {
+  const d = new Date();
+  const base = codeBase(material, d);
+  const key = pad(d.getFullYear() % 100, 2) + '-' + pad(dayOfYear(d), 3) + '-' + material;
+  let cur = null;
+  try { cur = await Store.get('labs/' + Store.lab + '/counters/' + key); } catch (e) { cur = null; }
+  const n = ((cur && cur.n) || 0) + 1;
+  return n === 1 ? base : base + '-' + n;
+}
+async function saveSampleRecord(rec, id) {
+  const now = new Date().toISOString();
+  const out = Object.assign({}, rec);
+  out.updatedAt = now;
+  out.updatedBy = (Store.user && Store.user.name) || '';
+  if (!id) { out.createdAt = now; out.createdBy = out.updatedBy; }
+  const docId = id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+  await Store.put('labs/' + Store.lab + '/samples/' + docId, out);
+  return docId;
+}
+async function deleteSampleRecord(id) {
+  await Store.fsReq('labs/' + Store.lab + '/samples/' + id, { method: 'DELETE' });
+}
+async function markTestDone(sm, test) {
+  const now = new Date().toISOString();
+  const results = Object.assign({}, sm.results || {});
+  results[test] = { at: now, by: (Store.user && Store.user.name) || '' };
+  const done = (sm.tests || []).filter(t => results[t]).length;
+  const status = done >= (sm.tests || []).length ? 'done' : 'testing';
+  try { await Store.put('labs/' + Store.lab + '/samples/' + sm._id, { results, status, updatedAt: now }); } catch (e) {}
+}
+
+/* رسالة سريعة أسفل الشاشة */
+function toastMsg(msg, err) {
+  let el = document.getElementById('elkToast');
+  if (!el) { el = document.createElement('div'); el.id = 'elkToast'; document.body.appendChild(el); }
+  el.className = 'elkt' + (err ? ' err' : '');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window.__elkToastT);
+  window.__elkToastT = setTimeout(() => { el.style.display = 'none'; }, 3400);
+}
+
+/* لابل العينة (حراري 58 / 80 مم): كود + باركود/QR + الاختبارات + التاريخ — بدون بيانات العميل */
+function printSampleLabel(sm, settings) {
+  const sz = (settings && settings.labelSize === '80') ? 80 : 58;
+  const code = sampleKey(sm);
+  const h = sz === 80 ? 34 : 25;
+  let qr = '';
+  try { const q = qrcode(0, 'M'); q.addData(code); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) {}
+  const tests = (sm.tests || []).join(' · ');
+  const doc = '<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>' + esc(code) + '</title>' +
+    '<style>@page{size:' + sz + 'mm ' + h + 'mm;margin:2mm}' +
+    'body{margin:0;font-family:Cairo,Tahoma,sans-serif;color:#111}' +
+    '.lb{display:flex;gap:2mm;align-items:center;padding:1mm}' +
+    '.qr svg{width:' + (sz === 80 ? 20 : 15) + 'mm;height:' + (sz === 80 ? 20 : 15) + 'mm;display:block}' +
+    '.id{font-weight:800;font-size:' + (sz === 80 ? 17 : 13) + 'pt;direction:ltr;letter-spacing:.3px}' +
+    '.t{font-size:' + (sz === 80 ? 9 : 8) + 'pt;font-weight:700;margin-top:1mm}' +
+    '.m{font-size:' + (sz === 80 ? 8 : 7) + 'pt;color:#333;margin-top:.6mm}' +
+    '</style></head><body><div class="lb"><div class="qr">' + qr + '</div><div>' +
+    '<div class="id">' + esc(code) + '</div>' +
+    '<div class="t">' + esc(matName(sampleSection(sm))) + ' · ' + esc(dmy(sampleDate(sm))) + '</div>' +
+    '<div class="m">' + esc(tests) + '</div>' +
+    '<div class="m">' + esc((settings && settings.name) || '') + '</div>' +
+    '</div></div></body></html>';
+  const w = window.open('', '_blank', 'width=460,height=340');
+  if (!w) { toastMsg('المتصفح منع نافذة الطباعة — اسمح بالنوافذ المنبثقة وجرب تاني', true); return; }
+  w.document.open(); w.document.write(doc); w.document.close();
+  setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400);
+}
+
+/* ============================================================================
+   مساحات العمل — كل مختبر مساحة مستقلة باسمها وفريقها وبياناتها وكليشيهها
+   ========================================================================== */
+
+/* ---------- أدوات الصور: تصغير + معاينة ---------- */
+function readImageFile(file, maxW, cb) {
+  if (!file) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, maxW / (img.width || maxW));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round((img.width || maxW) * scale);
+        cv.height = Math.round((img.height || maxW) * scale);
+        const cx = cv.getContext('2d');
+        cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+        cx.drawImage(img, 0, 0, cv.width, cv.height);
+        cb(cv.toDataURL('image/jpeg', 0.82));
+      } catch (e) { cb(fr.result); }
+    };
+    img.onerror = () => cb(fr.result);
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+
+/* ---------- بيانات المساحة ---------- */
+async function loadSettings() {
+  const s = (await Store.get('labs/' + Store.lab + '/settings/main')) || {};
+  return s;
+}
+async function loadLetterhead() {
+  try { return (await Store.get('labs/' + Store.lab + '/settings/letterhead')) || {}; } catch (e) { return {}; }
+}
+async function saveWorkspaceData(rec) {
+  await Store.put('labs/' + Store.lab + '/settings/main', rec);
+  LABPREFIX = String(rec.codePrefix || 'ST').trim().toUpperCase() || 'ST';
+}
+
+/* ---------- قائمة مساحات المستخدم ---------- */
+async function loadWorkspaceList() {
+  const labs = (Store.user && Store.user.labs) || {};
+  const ids = Object.keys(labs);
+  const out = [];
+  for (const id of ids) {
+    let nm = '';
+    try { const w = await Store.get('workspaces/' + id); nm = (w && w.name) || ''; } catch (e) {}
+    out.push({ id: id, name: nm, role: labs[id] });
+  }
+  return out;
+}
+
+async function switchWorkspace(id) {
+  if (!id || id === Store.lab) return;
+  const labs = Object.assign({}, (Store.user && Store.user.labs) || {});
+  if (!labs[id]) { toastMsg('مش عضو في المساحة دي', true); return; }
+  try {
+    await Store.fsReq('lab_users/' + docId(Store.user.email) + '?updateMask.fieldPaths=lab', {
+      method: 'PATCH', body: { fields: { lab: { stringValue: id } } }
+    });
+  } catch (e) { toastMsg('مش قادر أبدّل المساحة: ' + e.message, true); return; }
+  Store.lab = id;
+  Store.user.lab = id;
+  Store.user.role = labs[id];
+  Store.user.pages = allowedPages({ role: labs[id], pages: Store.user.pages || [] });
+  LS.set('session', Store.user);
+  toastMsg('اتحوّلت لمساحة العمل');
+  location.hash = '#/home';
+  route();
+}
+
+/* ---------- إنشاء مساحة عمل جديدة ---------- */
+async function createWorkspace(rec) {
+  const id = 'ws-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const email = Store.user.email;
+  const now = new Date().toISOString();
+  /* ١) مستند المساحة — المالك هو منشئها */
+  await Store.put('workspaces/' + id, { name: rec.name, owner: email, createdAt: now });
+  /* ٢) عضويتها: المنشئ مدير عام */
+  await Store.put('labs/' + id + '/members/' + docId(email), {
+    email: email, name: Store.user.name || '', role: 'gm', active: true, pages: [], joinedAt: now
+  });
+  /* ٣) بيانات المساحة */
+  await Store.put('labs/' + id + '/settings/main', {
+    name: rec.name, address: rec.address || '', phone: rec.phone || '', email: rec.email || '',
+    city: rec.city || '', codePrefix: (rec.codePrefix || 'ST').toUpperCase(), labelSize: rec.labelSize === '80' ? '80' : '58'
+  });
+  if (rec.logo) await Store.put('labs/' + id + '/settings/main', { logo: rec.logo });
+  /* ٤) فهرس مساحات المستخدم */
+  const labs = Object.assign({}, Store.user.labs || {});
+  labs[id] = 'gm';
+  await Store.put('lab_users/' + docId(email), { name: Store.user.name || '', lab: id, labs: labs, active: true });
+  Store.user.labs = labs;
+  Store.lab = id; Store.user.lab = id; Store.user.role = 'gm';
+  Store.user.pages = allowedPages({ role: 'gm', pages: [] });
+  LS.set('session', Store.user);
+  return id;
+}
+
+/* ---------- شريط المساحة في الهيدر ---------- */
+function wsChip() {
+  const name = (window.__wsName || '') || 'مساحة بدون اسم';
+  return '<button class="tbtn wsbtn" id="wsBtn" title="مساحات العمل"><span class="wsdot"></span><span class="lbl">' + esc(name) + '</span><span class="lbl-s">▾</span></button>';
+}
+
+/* ---------- شاشة مساحات العمل: القائمة + إنشاء ---------- */
+async function viewWorkspaces() {
+  const settings = await loadSettings();
+  const list = await loadWorkspaceList();
+  const rows = list.map(w => '<tr><td class="full" data-l="المساحة"><b>' + esc(w.name || w.id) + '</b></td>' +
+    '<td data-l="دورك">' + esc((CFG.roles[w.role] || {}).label || w.role) + '</td>' +
+    '<td data-l="الحالة">' + (w.id === Store.lab ? '<span class="badge b-green"><span class="dot"></span>المفتوحة دلوقتي</span>' : '<span class="badge b-gray"><span class="dot"></span>متاحة</span>') + '</td>' +
+    '<td style="white-space:nowrap">' + (w.id === Store.lab ? '' : '<button class="btn sm pri" data-sw="' + esc(w.id) + '">فتح</button>') + '</td></tr>').join('');
+
+  const body = '<div class="hd"><div><h1>مساحات العمل</h1><div class="desc">كل مساحة مختبر مستقل: اسمها وفريقها وبياناتها وكليشيهها — وتفتح اللي تحب من غير كونسول</div></div></div>' +
+    '<div class="card" style="margin-bottom:12px"><div class="card-h">' + svg('labs', 15) + '<span>مساحاتك</span><div class="grow"></div><span class="tiny">' + list.length + '</span></div>' +
+    '<table class="tbl resp"><thead><tr><th>المساحة</th><th>دورك</th><th>الحالة</th><th>خيارات</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="card"><div class="card-h">' + svg('plus', 15) + '<span>مساحة عمل جديدة</span><div class="grow"></div><span class="tiny">تبدأ فاضية — الاسم والعنوان من عندك</span></div>' +
+    '<div class="card-b"><div class="hgrid">' +
+      '<label class="f"><span>اسم المساحة / المختبر</span><input class="in" id="wName" placeholder="مثال: معمل سمارت تك"></label>' +
+      '<label class="f"><span>العنوان</span><input class="in" id="wAddr" placeholder="المدينة — الحي — الشارع"></label>' +
+      '<label class="f"><span>التليفون</span><input class="in" id="wPhone" dir="ltr" placeholder="05xxxxxxxx"></label>' +
+      '<label class="f"><span>الإيميل</span><input class="in" id="wEmail" dir="ltr" placeholder="lab@example.com"></label>' +
+      '<label class="f"><span>بادئة كود العينة</span><input class="in" id="wPrefix" dir="ltr" value="ST" maxlength="6"></label>' +
+      '<label class="f"><span>مقاس اللابل</span><select class="in" id="wLbl" dir="ltr"><option value="58">58 mm</option><option value="80">80 mm</option></select></label>' +
+    '</div>' +
+    '<div class="hgrid"><label class="f"><span>لوجو المساحة</span><input class="in" type="file" id="wLogo" accept="image/*"></label>' +
+      '<div class="f"><span>معاينة اللوجو</span><div id="wLogoPrev" class="imgprev">—</div></div></div>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">' +
+      '<button class="btn pri" id="wCreate">' + svg('check', 16) + ' إنشاء المساحة وفتحها</button>' +
+      '<span class="tiny" id="wMsg"></span></div>' +
+    '<div class="tiny" style="margin-top:8px">بعد الإنشاء تضيف فريقك من «المستخدمون والصلاحيات» (إيميل + دور)، وكل واحد يدخل بحساب جوجل بنفس الإيميل.</div>' +
+    '</div></div>';
+
+  $('#app').innerHTML = layout('workspace', body, { labName: settings.name });
+  bindChrome();
+  $$('[data-sw]').forEach(b => b.onclick = () => switchWorkspace(b.getAttribute('data-sw')));
+  let logo = '';
+  $('#wLogo').onchange = e => {
+    readImageFile(e.target.files[0], 320, data => {
+      logo = data;
+      $('#wLogoPrev').innerHTML = '<img src="' + data + '" alt="logo">';
+    });
+  };
+  $('#wCreate').onclick = async () => {
+    const name = $('#wName').value.trim();
+    if (!name) { $('#wMsg').textContent = 'اكتب اسم المساحة الأول'; return; }
+    const btn = $('#wCreate'); btn.disabled = true; $('#wMsg').textContent = 'جاري الإنشاء...';
+    try {
+      await createWorkspace({
+        name: name, address: $('#wAddr').value.trim(), phone: $('#wPhone').value.trim(),
+        email: $('#wEmail').value.trim(), codePrefix: $('#wPrefix').value.trim(), labelSize: $('#wLbl').value, logo: logo
+      });
+      toastMsg('اتعملت المساحة واتفتحت');
+      location.hash = '#/workspace';
+      route();
+    } catch (e) {
+      $('#wMsg').textContent = 'مش قادر أنشئ المساحة: ' + e.message;
+      btn.disabled = false;
+    }
+  };
+}
+
+/* ---------- شاشة بيانات المساحة الحالية + الكليشيه ---------- */
+async function viewWorkspace() {
+  const settings = await loadSettings();
+  const lh = await loadLetterhead();
+  window.__wsName = settings.name || '';
+  const body = '<div class="hd"><div><h1>بيانات المساحة</h1><div class="desc">الاسم والعنوان والتليفون واللوجو والكليشيه — تظهر في رأس كل تقرير</div></div>' +
+      '<div class="grow"></div><a class="btn" href="#/workspaces">مساحات العمل</a></div>' +
+    '<div class="card" style="margin-bottom:12px"><div class="card-h">' + svg('labs', 15) + '<span>بيانات المختبر</span><div class="grow"></div><span class="tiny">' + esc(Store.lab) + '</span></div>' +
+    '<div class="card-b"><div class="hgrid">' +
+      '<label class="f"><span>اسم المختبر / المساحة</span><input class="in" id="labName" value="' + esc(settings.name || '') + '" placeholder="اكتب اسم مختبرك"></label>' +
+      '<label class="f"><span>العنوان</span><input class="in" id="labAddr" value="' + esc(settings.address || '') + '" placeholder="المدينة — الحي — الشارع"></label>' +
+      '<label class="f"><span>التليفون</span><input class="in" id="labPhone" dir="ltr" value="' + esc(settings.phone || '') + '"></label>' +
+      '<label class="f"><span>الإيميل</span><input class="in" id="labEmail" dir="ltr" value="' + esc(settings.email || '') + '"></label>' +
+      '<label class="f"><span>المدينة</span><input class="in" id="labCity" value="' + esc(settings.city || '') + '"></label>' +
+      '<label class="f"><span>بادئة كود العينة</span><input class="in" id="labPrefix" dir="ltr" value="' + esc(settings.codePrefix || 'ST') + '" maxlength="6"></label>' +
+      '<label class="f"><span>مقاس لابل العينة</span><select class="in" id="lblSize" dir="ltr"><option value="58"' + (settings.labelSize !== '80' ? ' selected' : '') + '>58 mm</option><option value="80"' + (settings.labelSize === '80' ? ' selected' : '') + '>80 mm</option></select></label>' +
+      '<label class="f"><span>لوجو المختبر</span><input class="in" type="file" id="labLogo" accept="image/*"></label>' +
+    '</div><div class="hgrid"><div class="f"><span>معاينة اللوجو</span><div id="logoPrev" class="imgprev">' +
+      (settings.logo ? '<img src="' + settings.logo + '" alt="logo">' : '—') + '</div></div></div>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px">' +
+      '<button class="btn pri" id="saveLab">حفظ بيانات المساحة</button><span class="tiny" id="labMsg"></span></div></div></div>' +
+
+    '<div class="card"><div class="card-h">' + svg('print', 15) + '<span>كليشيه التقارير (هيدر وفوتر)</span><div class="grow"></div><span class="tiny">صورة واحدة تُطبع في كل تقرير</span></div>' +
+    '<div class="card-b"><div class="tiny" style="margin-bottom:8px;line-height:1.7">ارفع صورة الهيدر (شعار + اسم + عنوان) وصورة الفوتر (عناوين وتليفونات) — تظهر زي ما هي في أول وآخر كل صفحة تقرير، والصور بتتصغّر تلقائي عشان تفضل سريعة.</div>' +
+    '<div class="hgrid">' +
+      '<label class="f"><span>صورة الهيدر</span><input class="in" type="file" id="lhHead" accept="image/*"></label>' +
+      '<label class="f"><span>صورة الفوتر</span><input class="in" type="file" id="lhFoot" accept="image/*"></label>' +
+    '</div><div class="hgrid">' +
+      '<div class="f"><span>معاينة الهيدر</span><div id="lhHeadPrev" class="imgprev lhprev">' + (lh.header ? '<img src="' + lh.header + '" alt="header">' : '—') + '</div></div>' +
+      '<div class="f"><span>معاينة الفوتر</span><div id="lhFootPrev" class="imgprev lhprev">' + (lh.footer ? '<img src="' + lh.footer + '" alt="footer">' : '—') + '</div></div>' +
+    '</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+      '<button class="btn pri" id="saveLh">حفظ الكليشيه</button>' +
+      '<button class="btn" id="clearLh">مسح الكليشيه</button>' +
+      '<span class="tiny" id="lhMsg"></span></div>' +
+    '</div></div>';
+
+  $('#app').innerHTML = layout('workspace', body, { labName: settings.name });
+  bindChrome();
+
+  let logo = settings.logo || '';
+  let lhH = lh.header || '', lhF = lh.footer || '';
+  $('#labLogo').onchange = e => readImageFile(e.target.files[0], 320, d => { logo = d; $('#logoPrev').innerHTML = '<img src="' + d + '">'; });
+  $('#lhHead').onchange = e => readImageFile(e.target.files[0], 1400, d => { lhH = d; $('#lhHeadPrev').innerHTML = '<img src="' + d + '">'; });
+  $('#lhFoot').onchange = e => readImageFile(e.target.files[0], 1400, d => { lhF = d; $('#lhFootPrev').innerHTML = '<img src="' + d + '">'; });
+
+  $('#saveLab').onclick = async () => {
+    const name = $('#labName').value.trim();
+    if (!name) { $('#labMsg').textContent = 'اكتب اسم المختبر الأول'; return; }
+    const rec = {
+      name: name, address: $('#labAddr').value.trim(), phone: $('#labPhone').value.trim(),
+      email: $('#labEmail').value.trim(), city: $('#labCity').value.trim(),
+      codePrefix: ($('#labPrefix').value.trim().toUpperCase() || 'ST'),
+      labelSize: $('#lblSize').value === '80' ? '80' : '58',
+      logo: logo || ''
+    };
+    try {
+      await saveWorkspaceData(rec);
+      await Store.put('workspaces/' + Store.lab, { name: name });
+      window.__wsName = name;
+      toastMsg('اتحفظت بيانات المساحة');
+      route();
+    } catch (e) { $('#labMsg').textContent = 'مش قادر أحفظ: ' + e.message; }
+  };
+  $('#saveLh').onclick = async () => {
+    if (!lhH && !lhF) { $('#lhMsg').textContent = 'ارفع صورة الهيدر أو الفوتر الأول'; return; }
+    try {
+      await Store.put('labs/' + Store.lab + '/settings/letterhead', { header: lhH || '', footer: lhF || '', updatedAt: new Date().toISOString() });
+      toastMsg('اتحفظ الكليشيه — هيطبع في كل تقرير');
+    } catch (e) { $('#lhMsg').textContent = 'مش قادر أحفظ الكليشيه: ' + e.message; }
+  };
+  $('#clearLh').onclick = async () => {
+    try {
+      await Store.put('labs/' + Store.lab + '/settings/letterhead', { header: '', footer: '', updatedAt: new Date().toISOString() });
+      lhH = ''; lhF = '';
+      $('#lhHeadPrev').textContent = '—'; $('#lhFootPrev').textContent = '—';
+      toastMsg('اتمسح الكليشيه');
+    } catch (e) { $('#lhMsg').textContent = e.message; }
+  };
+}
+
+/* ---------- الكليشيه في التقارير ---------- */
+function letterheadHtml(lh) {
+  if (!lh || (!lh.header && !lh.footer)) return '';
+  return '<div class="lhprint">' +
+    (lh.header ? '<div class="lh-h"><img src="' + lh.header + '" alt=""></div>' : '') +
+    (lh.footer ? '<div class="lh-f"><img src="' + lh.footer + '" alt=""></div>' : '') +
+    '</div>';
+}
+function reportBrandHtml(settings) {
+  const s = settings || {};
+  const line = [s.address, s.phone ? ('ت: ' + s.phone) : '', s.email ? ('بريد: ' + s.email) : ''].filter(Boolean).join(' · ');
+  return '<div class="ph-row"><div class="ph-lab">' + (s.logo ? '<img class="ph-logo" src="' + s.logo + '" alt="">' : '') + esc(s.name || '') + '</div>' +
+    '<div class="ph-meta">' + esc(todayISO()) + '</div></div>' +
+    (line ? '<div class="ph-contact">' + esc(line) + '</div>' : '');
 }
 
 /* ------------------------------------------------------------------- views */
@@ -496,7 +724,9 @@ function layout(active, body, opts) {
       can('samples') ? { k:'samples', t:'سجل العينات', i:'list', h:'#/samples' } : null,
       can('clients') ? { k:'clients', t:'العملاء والمشاريع', i:'users', h:'#/clients' } : null,
       can('users') ? { k:'perms', t:'الأدوار والصلاحيات', i:'lock', h:'#/perms' } : null,
-      can('settings') ? { k:'settings', t:'الإعدادات والقوائم', i:'grid', h:'#/settings' } : null
+      can('settings') ? { k:'settings', t:'الإعدادات والقوائم', i:'grid', h:'#/settings' } : null,
+      can('workspace') ? { k:'workspace', t:'بيانات المساحة', i:'labs', h:'#/workspace' } : null,
+      can('workspaces') ? { k:'workspaces', t:'مساحات العمل', i:'labs', h:'#/workspaces' } : null
     ].filter(Boolean) }
   ];
   const side = nav.map(g => '<div class="sb-group">' + g.g + '</div>' + g.items.map(it =>
@@ -507,6 +737,7 @@ function layout(active, body, opts) {
     '<div class="brand"><div class="logo">' + LOGO + '</div><div><div class="ttl">' + CFG.labName + ' — النظام الموحد</div><div class="sub">Elkasaby Unified Lab System</div></div></div>' +
     '<div class="grow"></div><div class="tools">' +
     '<button class="tbtn" id="langBtn"><span class="lbl">English / عربي</span><span class="lbl-s">EN</span></button>' +
+    wsChip() +
     '<div class="userchip"><span class="av">' + esc((u.name || 'م').trim().charAt(0)) + '</span><span>' + esc(u.name || '') + ' · ' + esc(roleLabel(u)) + '</span></div>' +
     '<button class="tbtn" id="outBtn">خروج</button></div></div>' +
     '<div class="layout"><div class="navveil" id="navVeil"></div><aside class="sidebar" id="side">' + side + '</aside><main class="main">' + body + '</main></div>';
@@ -517,6 +748,7 @@ function bindChrome() {
   if (nb) nb.onclick = () => { sb.classList.toggle('open'); nv.classList.toggle('on'); };
   if (nv) nv.onclick = () => { sb.classList.remove('open'); nv.classList.remove('on'); };
   const ob = $('#outBtn'); if (ob) ob.onclick = () => Store.signOut();
+  const wb = $('#wsBtn'); if (wb) wb.onclick = () => { location.hash = '#/workspaces'; };
   const lb = $('#langBtn');
   if (lb) {
     const cur = (window.ELK_LANG ? ELK_LANG.get() : 'ar');
@@ -565,51 +797,54 @@ async function loadAll() {
   ]);
   const refsArr = await Promise.all(keys.map(k => Store.get(L + 'refs/' + k)));
   const refs = {}; keys.forEach((k, i) => refs[k] = (refsArr[i] && refsArr[i].items) || []);
-  return { samples, clients, projects, reports, refs, settings: settings || { name: Store.lab } };
+  const st = settings || { name: '' };
+  LABPREFIX = String(st.codePrefix || 'ST').trim().toUpperCase() || 'ST';
+  window.__wsName = st.name || '';
+  return { samples, clients, projects, reports, refs, settings: st };
 }
 
 async function viewHome() {
-  const { settings } = await loadAll();
-  const src = readSamplesDB();
-  const samples = src.samples;
+  const { samples, reports, clients, projects, settings } = await loadAll();
   const today = todayISO();
   const todayN = samples.filter(s => sampleDate(s) === today).length;
   const monthN = samples.filter(s => sampleDate(s).slice(0, 7) === today.slice(0, 7)).length;
-  const clientsN = src.clients.length;
-  const projectsN = Array.from(new Set(samples.map(s => (s.project || '').trim()).filter(Boolean))).length;
+  const clientsN = clients.length;
+  const projectsN = projects.length;
 
   const cards = CFG.sections.map(sec => {
     const list = samples.filter(s => sampleSection(s) === sec.key);
     const last = list.slice().sort((a, b) => (sampleDate(b) || '').localeCompare(sampleDate(a) || ''))[0];
+    const open = list.filter(s => ['received', 'testing'].indexOf(sampleStatus(s, reports)) >= 0).length;
     return '<div class="sect"><div class="bar" style="background:' + sec.color + '"></div>' +
       '<div class="sb"><div class="ico" style="background:' + sec.color + '">' + svg('flask', 19) + '</div><div><div class="nm">' + sec.name + '</div><div class="sub">' + sec.en + ' · ' + sec.tabs + ' تبويب</div></div><div style="flex:1"></div>' +
-      '<div style="text-align:left"><div class="tiny">آخر عينة</div><div class="code">' + (last ? esc(last.code || '—') : '—') + '</div></div></div>' +
+      '<div style="text-align:left"><div class="tiny">آخر عينة</div><div class="code">' + (last ? esc(sampleKey(last)) : '—') + '</div></div></div>' +
       '<div class="body"><div class="chips">' + (sec.tabList || []).map(t => '<span class="chip mono">' + t + '</span>').join('') + '</div>' +
-      '<div class="meta"><span>عينات: <b>' + list.length + '</b></span><span>تحت التنفيذ: <b>' + list.filter(s => ['site','lab','testing'].indexOf(s.status) >= 0).length + '</b></span></div>' +
-      '<div class="go"><a class="btn pri" href="#/section/' + sec.key + '">دخول القسم</a><a class="btn" href="#/samples">سجل العينات</a></div></div></div>';
+      '<div class="meta"><span>عينات: <b>' + list.length + '</b></span><span>تحت التنفيذ: <b>' + open + '</b></span></div>' +
+      '<div class="go"><a class="btn pri" href="#/section/' + sec.key + '">دخول القسم</a><a class="btn" href="#/samples?m=' + sec.key + '">سجل العينات</a></div></div></div>';
   }).join('');
 
-  const recent = samples.slice().sort((a, b) => (sampleDate(b) || '').localeCompare(sampleDate(a) || '')).slice(0, 6);
+  const recent = samples.slice().sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || ''))).slice(0, 6);
   const rows = recent.map(s => {
     const sec = CFG.sections.find(x => x.key === sampleSection(s)) || {};
-    return '<tr><td class="full" data-l="الكود"><span class="code">' + (s.code ? esc(s.code) : '<span class="mut" style="font-weight:600">بدون كود</span>') + '</span></td>' +
-      '<td data-l="المادة"><span class="mat"><i style="background:' + sec.color + '"></i>' + esc(CFG.materials[sampleSection(s)]) + '</span></td>' +
-      '<td data-l="العميل">' + esc(s.client || '—') + '</td><td class="mut" data-l="المشروع">' + esc(s.project || '—') + '</td>' +
-      '<td class="tiny" data-l="الاختبارات">' + esc(sampleTestLabels(s, src.lab).join(' · ')) + '</td><td class="num" data-l="التاريخ">' + esc(dmy(sampleDate(s))) + '</td>' +
-      '<td data-l="الحالة">' + badge(sampleStatus(s)) + '</td><td data-l="QR">' + (s.code ? '<div class="qr" data-qr="' + esc(s.code) + '"></div>' : '<span class="tiny">—</span>') + '</td>' +
-      '<td style="white-space:nowrap"><a class="btn sm" href="#/section/' + sampleSection(s) + '?sample=' + encodeURIComponent(sampleKey(s)) + '">فتح في القسم</a> <a class="btn sm" href="#/report/' + encodeURIComponent(sampleKey(s)) + '">إدخال التقرير</a></td></tr>';
+    const tests = (s.tests || []).map(t => '<span class="chip tchk' + (reportOf(reports, s, t) ? ' ok' : '') + '">' + (reportOf(reports, s, t) ? '✓ ' : '') + esc(t) + '</span>').join(' ');
+    return '<tr><td class="full" data-l="الكود"><a class="code" href="#/samples/view/' + esc(s._id) + '">' + esc(sampleKey(s)) + '</a></td>' +
+      '<td data-l="المادة"><span class="mat"><i style="background:' + (sec.color || '#888') + '"></i>' + esc(matName(sampleSection(s))) + '</span></td>' +
+      '<td data-l="العميل">' + esc(s.clientName || '—') + '</td><td class="mut" data-l="المشروع">' + esc(s.projectName || '—') + '</td>' +
+      '<td class="tiny" data-l="الاختبارات">' + (tests || '—') + '</td><td class="num" data-l="التاريخ">' + esc(dmy(sampleDate(s))) + '</td>' +
+      '<td data-l="الحالة">' + badge(sampleStatus(s, reports)) + '</td>' +
+      '<td style="white-space:nowrap"><a class="btn sm" href="#/samples/view/' + esc(s._id) + '">فتح العينة</a></td></tr>';
   }).join('');
 
   const body = '<div class="stats">' +
       stat('list', todayN, 'عينات اليوم') + stat('chart', monthN, 'عينات الشهر') +
-      stat('users', clientsN, 'عملاء مسجلين') + stat('flask', projectsN, 'مشاريع جارية') +
+      stat('users', clientsN, 'عملاء مسجلين') + stat('flask', projectsN, 'مشاريع') +
     '</div>' + '<div class="sects">' + cards + '</div>' +
     '<div class="card"><div class="card-h">' + svg('list', 16) + '<span>أحدث العينات المسجلة</span><div class="grow"></div><a class="btn sm" href="#/samples">السجل الكامل</a></div>' +
-    '<table class="tbl resp"><thead><tr><th>الكود</th><th>المادة</th><th>العميل</th><th>المشروع</th><th>الاختبارات</th><th>التاريخ</th><th>الحالة</th><th>QR</th><th>خيارات</th></tr></thead><tbody>' +
-    (rows || '<tr><td colspan="9" class="empty">مفيش عينات مسجلة — سجّل من «سجل العينات»</td></tr>') + '</tbody></table></div>';
+    '<table class="tbl resp"><thead><tr><th>الكود</th><th>المادة</th><th>العميل</th><th>المشروع</th><th>الاختبارات</th><th>التاريخ</th><th>الحالة</th><th>خيارات</th></tr></thead><tbody>' +
+    (rows || '<tr><td colspan="8" class="empty">مفيش عينات مسجلة — سجّل من «سجل العينات»</td></tr>') + '</tbody></table></div>';
 
   $('#app').innerHTML = layout('home', body, { labName: settings.name });
-  bindChrome(); paintQRs();
+  bindChrome();
 }
 
 function cover(settings, todayN) {
@@ -636,62 +871,245 @@ function paintQRs() {
   });
 }
 
-/* --------------------------------------- سجل العينات (نظام إدارة العينات) */
+/* ------------------------------------------- سجل العينات (المصدر الوحيد) */
 async function viewSamples(params) {
-  const { settings } = await loadAll();
-  const body = '<div class="hd"><div><h1>سجل العينات</h1><div class="desc">تسجيل الميدان والصور والاستلام والتسليم والأكواد و QR — ومن هنا تفتح العينة في قسمها</div></div></div>' +
-    '<div class="frame-wrap">' +
-    '<div class="sbar"><span class="tiny">افتح عينة في قسمها:</span>' +
-      '<select class="in" id="pickS" style="max-width:230px"><option value="">— اختر عينة —</option></select>' +
-      '<select class="in" id="pickM" style="max-width:150px">' + CFG.sections.map(x => '<option value="' + x.key + '">' + x.name.replace('قسم ', '') + '</option>').join('') + '</select>' +
-      '<button class="btn sm pri" id="goSec">فتح في القسم</button>' +
-      '<button class="btn sm" id="goRep">إدخال التقرير</button>' +
-      '<div class="grow"></div><a class="btn sm" href="samples/index.html" target="_blank">فتح السجل في نافذة مستقلة</a></div>' +
-    '<div class="tabrow" id="tabRow"></div>' +
-    '<div class="frame"><iframe id="fr" src="samples/index.html" title="سجل العينات"></iframe></div></div>';
+  const { samples, reports, settings } = await loadAll();
+  const st = { q: params.get('q') || '', mat: params.get('m') || '' };
+  const body = '<div class="hd"><div><h1>سجل العينات</h1><div class="desc">كل عينة بكودها واختباراتها وحالتها — التسجيل هنا، والبيانات على حسابك في فايربيز تفتحها من أي جهاز</div></div>' +
+      '<div class="grow"></div><a class="btn pri" href="#/samples/new">' + svg('plus', 16) + ' تسجيل عينة جديدة</a></div>' +
+    '<div class="card"><div class="toolbar">' +
+      '<input class="in" id="rq" placeholder="ابحث بالكود أو العميل أو المشروع" style="max-width:300px" value="' + esc(st.q) + '">' +
+      '<div class="chips" style="margin:0" id="rmat">' +
+        '<button class="tabchip' + (!st.mat ? ' on' : '') + '" data-m="">الكل</button>' +
+        CFG.sections.map(s => '<button class="tabchip' + (st.mat === s.key ? ' on' : '') + '" data-m="' + s.key + '">' + esc(s.name.replace('قسم ', '')) + '</button>').join('') +
+      '</div><div class="grow"></div><span class="tiny" id="rcount"></span></div>' +
+    '<div id="regBox"></div></div>';
   $('#app').innerHTML = layout('samples', body, { labName: settings.name });
   bindChrome();
-  const fr = $('#fr');
-  fr.onload = () => {
-    let doc; try { doc = fr.contentDocument; } catch (e) { return; }
-    if (!doc || !doc.head) return;
-    if (!doc.getElementById('elk-unified-style')) {
-      const st = doc.createElement('style'); st.id = 'elk-unified-style';
-      st.textContent = '.hdr{display:none !important}aside#side{display:none !important}.shell{display:block !important}main{padding:0 !important}' +
-        '.burger,#burger,.mbar{display:none !important}';
-      doc.head.appendChild(st);
-    }
-    const items = Array.from(doc.querySelectorAll('.nav-item'));
-    const row = $('#tabRow');
-    if (row) {
-      row.innerHTML = CFG.recNav.filter(n => items[n.n]).map(n =>
-        '<button class="tabchip' + (items[n.n].classList.contains('on') ? ' on' : '') + '" data-n="' + n.n + '">' + esc(n.t) + '</button>').join('');
-      $$('.tabchip', row).forEach(b => b.onclick = () => {
-        const it = items[+b.getAttribute('data-n')]; if (it) it.click();
-        setTimeout(() => { $$('.tabchip', row).forEach(x => x.classList.remove('on')); b.classList.add('on'); refreshPick(); }, 250);
-      });
-    }
-    refreshPick();
+
+  const rows = () => {
+    const q = st.q.trim().toLowerCase();
+    return samples.filter(s => {
+      if (st.mat && sampleSection(s) !== st.mat) return false;
+      if (q) {
+        const hay = [s.code, s.clientName, s.projectName, s.site, s.sampler, s.desc].join(' ').toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    }).sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
   };
-  function refreshPick() {
-    const sel = $('#pickS'); if (!sel) return;
-    const src = readSamplesDB();
-    const list = src.samples.slice().reverse().slice(0, 80);
-    sel.innerHTML = '<option value="">— اختر عينة (' + src.samples.length + ') —</option>' +
-      list.map(x => '<option value="' + esc(sampleKey(x)) + '" data-m="' + sampleSection(x) + '">' + esc((x.code || 'بدون كود') + ' · ' + (x.desc || x.project || '')) + '</option>').join('');
-    sel.onchange = () => {
-      const o = sel.options[sel.selectedIndex];
-      if (o && o.getAttribute('data-m')) $('#pickM').value = o.getAttribute('data-m');
-    };
+
+  const draw = () => {
+    const list = rows();
+    $('#rcount').textContent = list.length + ' عينة';
+    const box = $('#regBox');
+    if (!list.length) {
+      box.innerHTML = '<div class="empty">' + (samples.length ? 'مفيش نتايج للبحث' : 'السجل فاضي — سجّل أول عينة') +
+        '<div style="margin-top:12px"><a class="btn pri" href="#/samples/new">' + svg('plus', 16) + ' تسجيل عينة جديدة</a></div></div>';
+      return;
+    }
+    const top = ['gm', 'tech_manager'].indexOf((Store.user || {}).role) >= 0;
+    box.innerHTML = '<div class="tblwrap"><table class="tbl resp"><thead><tr>' +
+      '<th>الكود</th><th>المادة</th><th>العميل</th><th>المشروع</th><th>التاريخ</th><th>الاختبارات</th><th>الحالة</th><th>خيارات</th></tr></thead><tbody>' +
+      list.map(s => {
+        const sec = CFG.sections.find(x => x.key === sampleSection(s)) || {};
+        const tests = (s.tests || []).map(t => {
+          const done = !!reportOf(reports, s, t);
+          return '<span class="chip tchk' + (done ? ' ok' : '') + '" title="' + esc(testTitle(t) || t) + '">' + (done ? '✓ ' : '') + esc(t) + '</span>';
+        }).join(' ');
+        return '<tr>' +
+          '<td class="full" data-l="الكود"><a class="code" href="#/samples/view/' + esc(s._id) + '">' + esc(sampleKey(s)) + '</a></td>' +
+          '<td data-l="المادة"><span class="mat"><i style="background:' + (sec.color || '#888') + '"></i>' + esc(matName(sampleSection(s))) + '</span></td>' +
+          '<td data-l="العميل">' + esc(s.clientName || '—') + '</td>' +
+          '<td class="mut" data-l="المشروع">' + esc(s.projectName || '—') + '</td>' +
+          '<td class="num" data-l="التاريخ" style="white-space:nowrap">' + esc(dmy(sampleDate(s))) + '</td>' +
+          '<td data-l="الاختبارات">' + (tests || '<span class="tiny">—</span>') + '</td>' +
+          '<td data-l="الحالة">' + badge(sampleStatus(s, reports)) + '</td>' +
+          '<td data-l="خيارات" style="white-space:nowrap">' +
+            '<a class="btn sm" href="#/samples/view/' + esc(s._id) + '">فتح</a> ' +
+            '<a class="btn sm" href="#/report/' + encodeURIComponent(sampleKey(s)) + '">النتايج</a> ' +
+            '<button class="btn sm" data-lbl="' + esc(s._id) + '">لابل</button>' +
+            (top ? ' <button class="btn sm" data-del="' + esc(s._id) + '" style="color:#9c3b33">حذف</button>' : '') +
+          '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    $$('[data-lbl]', box).forEach(b => b.onclick = () => {
+      const s = samples.find(x => x._id === b.getAttribute('data-lbl'));
+      if (s) printSampleLabel(s, settings);
+    });
+    $$('[data-del]', box).forEach(b => b.onclick = async () => {
+      const s = samples.find(x => x._id === b.getAttribute('data-del'));
+      if (!s || !confirm('تحذف العينة ' + sampleKey(s) + '؟ النتايج المسجلة تفضل محفوظة في التقارير.')) return;
+      try { await deleteSampleRecord(s._id); toastMsg('اتحذفت العينة'); route(); }
+      catch (e) { toastMsg('مش قادر أحذف: ' + e.message, true); }
+    });
+  };
+  $('#rq').oninput = e => { st.q = e.target.value; draw(); };
+  $$('#rmat .tabchip').forEach(b => b.onclick = () => {
+    st.mat = b.getAttribute('data-m');
+    $$('#rmat .tabchip').forEach(x => x.classList.toggle('on', x === b));
+    draw();
+  });
+  draw();
+}
+
+/* ------------------------------------------- تسجيل / تعديل عينة */
+async function viewSampleForm(id) {
+  const { samples, clients, projects, refs, settings } = await loadAll();
+  const sm = id ? samples.find(x => x._id === id) : null;
+  const isEdit = !!sm;
+  let material = sm ? sampleSection(sm) : 'concrete';
+  let code = sm ? sampleKey(sm) : await peekSampleCode(material);
+
+  const matBtns = CFG.sections.map(s =>
+    '<button type="button" class="tabchip' + (material === s.key ? ' on' : '') + '" data-mat="' + s.key + '"' + (isEdit ? ' disabled' : '') + '>' +
+    esc(s.name.replace('قسم ', '')) + '</button>').join('');
+
+
+  const body = '<div class="hd"><div><h1>' + (isEdit ? 'تعديل العينة' : 'تسجيل عينة جديدة') + '</h1>' +
+      '<div class="desc">' + (isEdit ? esc(code) : 'الكود بيتولد تلقائي — بادئة المختبر + المادة + السنة + يوم السنة') + '</div></div>' +
+      '<div class="grow"></div><a class="btn" href="#/samples">السجل</a></div>' +
+    '<div class="card" style="margin-bottom:12px"><div class="card-h">' + svg('flask', 15) + '<span>المادة والكود</span><div class="grow"></div>' +
+      '<span class="code" id="codeBox">' + esc(code) + '</span></div><div class="card-b">' +
+      '<div class="chips" id="matBox" style="margin:0 0 10px">' + matBtns + '</div>' +
+      '<div class="tiny">' + (isEdit ? 'المادة مش بتتغير بعد التسجيل — لو غلطت امسح العينة وسجلها من جديد.' : 'الكود النهائي بيتحجز وقت الحفظ.') + '</div>' +
+    '</div></div>' +
+    '<div class="card" style="margin-bottom:12px"><div class="card-h">' + svg('grid', 15) + '<span>بيانات العينة</span></div><div class="card-b"><div class="hgrid">' +
+      '<label class="f"><span>تاريخ السحب</span><input class="in" type="date" id="fDate" dir="ltr" value="' + esc((sm && sm.date) || todayISO()) + '"></label>' +
+      '<label class="f"><span>تاريخ الاستلام</span><input class="in" type="date" id="fRecv" dir="ltr" value="' + esc((sm && sm.received) || todayISO()) + '"></label>' +
+      '<label class="f"><span>العميل</span><input class="in" id="fClient" list="dlClient" value="' + esc((sm && sm.clientName) || '') + '" placeholder="اكتب اسم العميل"></label>' +
+      '<label class="f"><span>المشروع</span><input class="in" id="fProject" list="dlProject" value="' + esc((sm && sm.projectName) || '') + '" placeholder="اكتب اسم المشروع"></label>' +
+      '<label class="f"><span>الموقع</span><input class="in" id="fSite" value="' + esc((sm && sm.site) || '') + '"></label>' +
+      '<label class="f"><span>فني السحب</span><input class="in" id="fSampler" list="dlTech" value="' + esc((sm && sm.sampler) || (Store.user && Store.user.name) || '') + '"></label>' +
+      '<label class="f"><span>الوصف</span><input class="in" id="fDesc" value="' + esc((sm && sm.desc) || '') + '" placeholder="مثال: مكعبات 15×15 — 3 عينات"></label>' +
+      '<label class="f"><span>العدد</span><input class="in" id="fQty" value="' + esc((sm && sm.qty) || '') + '" placeholder="3"></label>' +
+    '</div><datalist id="dlTech">' + (refs.technicians || []).map(t => '<option>' + esc(t) + '</option>').join('') + '</datalist>' +
+    '<datalist id="dlClient">' + clients.map(c => '<option>' + esc(c.name) + '</option>').join('') + '</datalist>' +
+    '<datalist id="dlProject">' + projects.map(pp => '<option>' + esc(pp.name) + '</option>').join('') + '</datalist>' +
+    '<label class="f"><span>ملاحظات</span><input class="in" id="fNotes" value="' + esc((sm && sm.notes) || '') + '"></label></div></div>' +
+    '<div class="card" style="margin-bottom:12px"><div class="card-h">' + svg('list', 15) + '<span>الاختبارات المطلوبة</span><div class="grow"></div>' +
+      '<span class="tiny" id="tcount"></span></div><div class="card-b"><div class="chips" id="testBox"></div>' +
+      '<div class="tiny">الاختبارات دي هي اللي هتظهر في السجل وتدخل نتايجها تباعًا.</div></div></div>' +
+    '<div class="card"><div class="card-b" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+      '<button class="btn pri" id="saveS">' + svg('check', 16) + (isEdit ? ' حفظ التعديل' : ' حفظ العينة') + '</button>' +
+      '<a class="btn" href="#/samples">إلغاء</a><span class="tiny" id="fmsg"></span></div></div>';
+
+  $('#app').innerHTML = layout('samples', body, { labName: settings.name });
+  bindChrome();
+
+  const chosen = new Set(sm ? (sm.tests || []) : []);
+  function drawTests() {
+    const list = testsFor(material);
+    const box = $('#testBox');
+    box.innerHTML = list.map(t => '<label class="tbox' + (chosen.has(t) ? ' on' : '') + '"><input type="checkbox" data-t="' + esc(t) + '"' + (chosen.has(t) ? ' checked' : '') + '>' +
+      '<span><b class="mono">' + esc(t) + '</b> ' + esc(testTitle(t) || '') + '</span></label>').join('') ||
+      '<span class="tiny">مفيش اختبارات معرّفة للمادة دي</span>';
+    $$('#testBox input').forEach(c => c.onchange = () => {
+      if (c.checked) chosen.add(c.getAttribute('data-t')); else chosen.delete(c.getAttribute('data-t'));
+      c.closest('.tbox').classList.toggle('on', c.checked);
+      $('#tcount').textContent = chosen.size + ' اختبار';
+    });
+    $('#tcount').textContent = chosen.size + ' اختبار';
   }
-  const go = (toReport) => {
-    const code = $('#pickS').value; if (!code) return;
-    const mat = $('#pickM').value;
-    location.hash = toReport ? '#/report/' + encodeURIComponent(code) + '?m=' + mat : '#/section/' + mat + '?sample=' + encodeURIComponent(code);
+  drawTests();
+
+  $$('#matBox [data-mat]').forEach(b => b.onclick = async () => {
+    if (isEdit) return;
+    material = b.getAttribute('data-mat');
+    $$('#matBox [data-mat]').forEach(x => x.classList.toggle('on', x === b));
+    code = await peekSampleCode(material);
+    $('#codeBox').textContent = code;
+    drawTests();
+  });
+
+  $('#saveS').onclick = async () => {
+    const tests = Array.from(chosen);
+    if (!tests.length) { $('#fmsg').textContent = 'اختار اختبار واحد على الأقل'; return; }
+    const rec = {
+      material,
+      date: $('#fDate').value || todayISO(),
+      received: $('#fRecv').value || '',
+      clientName: $('#fClient').value.trim(),
+      projectName: $('#fProject').value.trim(),
+      site: $('#fSite').value.trim(),
+      sampler: $('#fSampler').value.trim(),
+      desc: $('#fDesc').value.trim(),
+      qty: $('#fQty').value.trim(),
+      notes: $('#fNotes').value.trim(),
+      tests
+    };
+    const c = clients.find(x => x.name && x.name.trim() === rec.clientName);
+    const p = projects.find(x => x.name && x.name.trim() === rec.projectName);
+    rec.clientId = c ? c._id : '';
+    rec.projectId = p ? p._id : '';
+    const btn = $('#saveS'); btn.disabled = true;
+    try {
+      if (isEdit) {
+        rec.code = sm.code;
+        rec.status = sm.status || 'received';
+        await saveSampleRecord(rec, sm._id);
+        toastMsg('اتحفظ التعديل');
+        location.hash = '#/samples/view/' + sm._id;
+      } else {
+        rec.code = await Store.nextSampleCode(material);
+        const nid = await saveSampleRecord(rec);
+        toastMsg('اتسجلت العينة ' + rec.code);
+        location.hash = '#/samples/view/' + nid;
+      }
+    } catch (e) {
+      $('#fmsg').textContent = 'مش قادر أحفظ: ' + e.message;
+      btn.disabled = false;
+    }
   };
-  setTimeout(refreshPick, 1200);
-  $('#goSec').onclick = () => go(false);
-  $('#goRep').onclick = () => go(true);
+}
+
+/* ------------------------------------------- كارت العينة */
+async function viewSampleCard(id) {
+  const { samples, reports, settings } = await loadAll();
+  const sm = samples.find(x => x._id === id) || samples.find(x => sampleKey(x) === id);
+  if (!sm) {
+    $('#app').innerHTML = layout('samples', '<div class="card"><div class="card-b">العينة مش موجودة في السجل — يمكن اتحذفت. <a class="btn sm" href="#/samples">السجل</a></div></div>', { labName: settings.name });
+    bindChrome(); return;
+  }
+  const sec = CFG.sections.find(x => x.key === sampleSection(sm)) || {};
+  const stt = sampleStatus(sm, reports);
+  const tests = sm.tests || [];
+  const doneN = tests.filter(t => reportOf(reports, sm, t)).length;
+  const testRows = tests.map(t => {
+    const r = reportOf(reports, sm, t);
+    return '<tr><td class="code">' + esc(t) + '</td><td>' + esc(testTitle(t) || '—') + '</td>' +
+      '<td>' + (r ? '<span class="badge b-green"><span class="dot"></span>النتايج متسجلة</span>' : '<span class="badge b-gray"><span class="dot"></span>لسه</span>') + '</td>' +
+      '<td class="mut" style="white-space:nowrap">' + (r && (r.updatedAt || r.at) ? esc(dmy(r.updatedAt || r.at)) : '—') + '</td>' +
+      '<td style="white-space:nowrap"><a class="btn sm" href="#/report/' + encodeURIComponent(sampleKey(sm)) + '?test=' + encodeURIComponent(t) + '">' + (r ? 'عرض / تعديل' : 'إدخال النتايج') + '</a></td></tr>';
+  }).join('') || '<tr><td colspan="5" class="empty">مفيش اختبارات — <a href="#/samples/edit/' + esc(sm._id) + '">عدّل العينة</a> واختار اختباراتها</td></tr>';
+
+  const body = '<div class="hd"><div><h1 class="code" style="font-size:22px">' + esc(sampleKey(sm)) + '</h1>' +
+      '<div class="desc">' + esc(matName(sampleSection(sm))) + ' · ' + esc(sm.clientName || 'بدون عميل') + ' · ' + esc(sm.projectName || 'بدون مشروع') + '</div></div>' +
+      '<div class="grow"></div>' + badge(stt) + ' ' +
+      '<button class="btn" id="lblBtn">لابل</button>' +
+      '<a class="btn" href="#/section/' + sampleSection(sm) + '?sample=' + encodeURIComponent(sampleKey(sm)) + '">فتح في القسم</a>' +
+      '<a class="btn" href="#/samples/edit/' + esc(sm._id) + '">تعديل</a>' +
+      '<a class="btn" href="#/samples">السجل</a></div>' +
+    '<div class="card" style="margin-bottom:12px"><div class="card-h">' + svg('grid', 15) + '<span>بيانات العينة</span><div class="grow"></div>' +
+      '<span class="tiny">' + esc(dmy(sampleDate(sm))) + '</span></div><div class="card-b"><div class="hgrid">' +
+      '<div class="f"><span>المادة</span><b>' + esc(matName(sampleSection(sm))) + '</b></div>' +
+      '<div class="f"><span>العميل</span><b>' + esc(sm.clientName || '—') + '</b></div>' +
+      '<div class="f"><span>المشروع</span><b>' + esc(sm.projectName || '—') + '</b></div>' +
+      '<div class="f"><span>الموقع</span><b>' + esc(sm.site || '—') + '</b></div>' +
+      '<div class="f"><span>فني السحب</span><b>' + esc(sm.sampler || '—') + '</b></div>' +
+      '<div class="f"><span>تاريخ السحب</span><b dir="ltr">' + esc(sm.date || '—') + '</b></div>' +
+      '<div class="f"><span>تاريخ الاستلام</span><b dir="ltr">' + esc(sm.received || '—') + '</b></div>' +
+      '<div class="f"><span>العدد / الوصف</span><b>' + esc([sm.qty, sm.desc].filter(Boolean).join(' · ') || '—') + '</b></div>' +
+      '</div>' + (sm.notes ? '<div class="tiny" style="margin-top:6px">ملاحظات: ' + esc(sm.notes) + '</div>' : '') +
+      '<div class="tiny" style="margin-top:6px">سجّلها: ' + esc(sm.createdBy || '—') + (sm.createdAt ? ' · ' + esc(dmy(sm.createdAt)) : '') + '</div>' +
+    '</div></div>' +
+    '<div class="card"><div class="card-h">' + svg('list', 15) + '<span>الاختبارات والنتايج</span><div class="grow"></div>' +
+      '<span class="tiny">' + doneN + ' من ' + tests.length + ' خلصوا</span></div>' +
+      '<div class="tblwrap"><table class="tbl resp"><thead><tr><th>الكود</th><th>الاختبار</th><th>الحالة</th><th>آخر تحديث</th><th>خيارات</th></tr></thead><tbody>' +
+      testRows + '</tbody></table></div></div>';
+
+  $('#app').innerHTML = layout('samples', body, { labName: settings.name });
+  bindChrome();
+  $('#lblBtn').onclick = () => printSampleLabel(sm, settings);
 }
 
 /* ------------------------------------------------------------------ clients */
@@ -728,40 +1146,55 @@ async function viewClients() {
 async function viewSection(key, params) {
   const sec = CFG.sections.find(s => s.key === key);
   if (!sec) { location.hash = '#/home'; return; }
-  const { samples, clients, projects, settings } = await loadAll();
+  const { samples, reports, settings } = await loadAll();
   const code = params.get('sample');
-  const s = code ? samples.find(x => x.code === code) : null;
-  const cl = s ? (clients.find(c => c._id === s.clientId) || {}) : {};
-  const pr = s ? (projects.find(p => p._id === s.projectId) || {}) : {};
-  const sbar = s ? '<div class="sbar"><span class="code">' + esc(s.code) + '</span><span class="mat"><i style="background:' + sec.color + '"></i>' + esc(CFG.materials[s.material]) + '</span>' +
-      '<span class="tiny">' + esc(cl.name || '—') + ' · ' + esc(pr.name || '—') + ' · ' + esc((s.tests || []).join(' · ')) + '</span><div class="grow"></div>' +
-      '<button class="btn sm" id="copyS">نسخ بيانات العينة</button><a class="btn sm" href="#/report/' + encodeURIComponent(code) + '">إدخال التقرير</a><a class="btn sm" href="#/samples">السجل</a></div>' : '';
+  const s = code ? (samples.find(x => x.code === code || x._id === code) || null) : null;
   const isEn = !!(window.ELK_LANG && ELK_LANG.get() === 'en');
-  const secN = samples.filter(x => sampleSection(x) === sec.key).length;
+  const secList = samples.filter(x => sampleSection(x) === sec.key)
+    .sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
+
+  const sbar = s ? '<div class="sbar"><span class="code">' + esc(sampleKey(s)) + '</span><span class="mat"><i style="background:' + sec.color + '"></i>' + esc(matName(sampleSection(s))) + '</span>' +
+      '<span class="tiny">' + esc(s.clientName || '—') + ' · ' + esc(s.projectName || '—') + ' · ' + esc((s.tests || []).join(' · ')) + '</span>' +
+      '<span class="tiny">' + (s.tests || []).filter(t => reportOf(reports, s, t)).length + '/' + (s.tests || []).length + ' نتايج</span><div class="grow"></div>' +
+      '<a class="btn sm" href="#/samples/view/' + esc(s._id) + '">كارت العينة</a>' +
+      '<a class="btn sm" href="#/report/' + encodeURIComponent(sampleKey(s)) + '">إدخال النتايج</a>' +
+      '<a class="btn sm" href="#/samples">السجل</a></div>' : '';
+
   const coverSec = '<div class="seccover" style="--c:' + sec.color + '">' +
     '<div class="sc-ico">' + svg('flask', 22) + '</div>' +
     '<div class="sc-main"><div class="sc-k">' + (isEn ? 'Section' : 'القسم') + '</div>' +
       '<div class="sc-t">' + esc(isEn ? sec.en + ' Section' : sec.name) + '</div>' +
       '<div class="sc-e">' + esc(isEn ? ('Tests \u00b7 ' + sec.tabs) : sec.en + ' Section') + '</div>' +
       '<div class="sc-s">' + (isEn ? 'Each tab is a full test with its own calculations and report' : sec.tabs + ' تبويب — كل تبويب اختبار كامل بحساباته وتقريره') + '</div></div>' +
-    '<div class="sc-side"><div class="sc-n">' + secN + '</div><div class="sc-l">' + (isEn ? 'section samples' : 'عينات القسم') + '</div></div>' +
+    '<div class="sc-side"><div class="sc-n">' + secList.length + '</div><div class="sc-l">' + (isEn ? 'section samples' : 'عينات القسم') + '</div></div>' +
   '</div>';
-  const body = coverSec +
-    '<div class="sc-actions">' + (s ? '<span class="tiny">' + esc(isEn ? 'Opened on sample' : 'مفتوح على عينة') + '</span>' : '') + '<div class="grow"></div>' +
-    '<a class="btn" href="#/samples?m=' + sec.key + '">' + (isEn ? 'Section samples log' : 'سجل عينات القسم') + '</a></div>' +
+
+  const regRows = secList.slice(0, 12).map(x => {
+    const done = (x.tests || []).filter(t => reportOf(reports, x, t)).length;
+    return '<tr><td class="full" data-l="الكود"><a class="code" href="#/samples/view/' + esc(x._id) + '">' + esc(sampleKey(x)) + '</a></td>' +
+      '<td data-l="العميل">' + esc(x.clientName || '—') + '</td>' +
+      '<td class="mut" data-l="المشروع">' + esc(x.projectName || '—') + '</td>' +
+      '<td data-l="الاختبارات"><span class="tiny">' + done + '/' + (x.tests || []).length + '</span> ' +
+        (x.tests || []).map(t => '<span class="chip tchk' + (reportOf(reports, x, t) ? ' ok' : '') + '">' + esc(t) + '</span>').join(' ') + '</td>' +
+      '<td data-l="الحالة">' + badge(sampleStatus(x, reports)) + '</td>' +
+      '<td style="white-space:nowrap"><a class="btn sm" href="#/section/' + sec.key + '?sample=' + encodeURIComponent(sampleKey(x)) + '">فتح في القسم</a></td></tr>';
+  }).join('');
+
+  const regCard = '<div class="card" style="margin-bottom:12px"><div class="card-h">' + svg('list', 15) +
+    '<span>عينات القسم من السجل</span><div class="grow"></div><span class="tiny">' + secList.length + ' عينة</span>' +
+    '<a class="btn sm pri" href="#/samples/new?m=' + sec.key + '">' + svg('plus', 14) + ' عينة جديدة</a></div>' +
+    '<div class="tblwrap"><table class="tbl resp"><thead><tr><th>الكود</th><th>العميل</th><th>المشروع</th><th>الاختبارات</th><th>الحالة</th><th>خيارات</th></tr></thead><tbody>' +
+    (regRows || '<tr><td colspan="6" class="empty">مفيش عينات في القسم ده — سجّل عينة جديدة</td></tr>') + '</tbody></table></div></div>';
+
+  const body = coverSec + regCard +
     '<div class="frame-wrap">' + sbar +
     '<div class="tabrow" id="tabRow"></div>' +
     '<div class="frame"><iframe id="fr" src="' + sec.entry + '" title="' + esc(sec.name) + '"></iframe></div></div>';
   $('#app').innerHTML = layout('section:' + sec.key, body, { labName: settings.name });
   bindChrome();
-  if (s) $('#copyS').onclick = () => {
-    navigator.clipboard.writeText([s.code, CFG.materials[s.material], cl.name, pr.name, (s.tests || []).join(' ')].filter(Boolean).join(' | '))
-      .then(() => { $('#copyS').textContent = 'تم النسخ'; });
-  };
   const fr = $('#fr');
-  const runIntegrate = () => { try { integrate(sec, fr, code); } catch (e) {} };
+  const runIntegrate = () => { try { integrate(sec, fr, s); } catch (e) {} };
   fr.onload = runIntegrate;
-  /* لو الإطار خلص تحميل قبل ما نربط onload (كاش)، ندمجه فورًا */
   [200, 700, 1600, 3000].forEach(ms => setTimeout(() => {
     const row = $('#tabRow');
     if (row && !row.children.length) runIntegrate();
@@ -769,17 +1202,14 @@ async function viewSection(key, params) {
 }
 
 /* تمرير بيانات العينة لحقول التبويب (بيسيب أي حقل مليان زي ما هو) */
-function prefillSample(doc, code) {
-  if (!code) return;
-  const src = readSamplesDB();
-  const sm = src.samples.find(x => (x.code || '') === code || ('#' + (x.id || '')) === code);
+function prefillSample(doc, sm) {
   if (!sm) return;
   const labelOf = (el) => { const p = el.closest('label') || el.parentElement; return (p && p.innerText || '').replace(/\s+/g, ' ').slice(0, 80); };
   const sig = (el) => ((el.placeholder || '') + ' ' + (el.id || '') + ' ' + (el.name || '') + ' ' + labelOf(el)).toLowerCase();
   const inputs = Array.from(doc.querySelectorAll('input[type=text],input:not([type]),textarea,select'));
   const map = [
-    { k: ['المشروع', 'project'], v: sm.project },
-    { k: ['العميل', 'client'], v: sm.client },
+    { k: ['المشروع', 'project'], v: sm.projectName },
+    { k: ['العميل', 'client'], v: sm.clientName },
     { k: ['الموقع', 'site', 'location'], v: sm.site },
     { k: ['فني', 'sampler', 'technician'], v: sm.sampler },
     { k: ['وصف', 'desc', 'العينة'], v: sm.desc }
@@ -967,7 +1397,7 @@ function integrate(sec, fr, sampleCode) {
 
 /* ---------------------------------------------------------------- settings */
 async function viewSettings() {
-  const { refs, clients, settings } = await loadAll();
+  const { refs, settings } = await loadAll();
   const cards = Object.keys(CFG.refLists).map(k => {
     const items = refs[k] || [];
     return '<div class="card"><div class="card-h">' + svg('grid', 15) + '<span>' + CFG.refLists[k] + '</span><div class="grow"></div><span class="tiny">' + items.length + '</span></div>' +
@@ -978,37 +1408,27 @@ async function viewSettings() {
       '</div><div style="display:flex;gap:6px"><input class="in" id="in-' + k + '" placeholder="إضافة عنصر..."><button class="btn sm pri" data-add="' + k + '">إضافة</button></div></div></div>';
   }).join('');
 
-  const lblSize = labelSize();
-  const labelCard = '<div class="card" style="margin-top:12px"><div class="card-h">' + svg('grid', 15) + '<span>لابل العينة (طباعة حرارية)</span><div class="grow"></div><span class="tiny">افتراضي 58 مم</span></div>' +
-    '<div class="card-b"><div class="tiny" style="margin-bottom:8px;line-height:1.7">لابل أعمى يُلزق على العينة: رقم العينة والباركود والاختبارات المطلوبة والوصف/العدد وتاريخ الاستلام فقط — بدون اسم العميل أو المشروع أو الموقع، والفني يعمل على العينة من غير ما يعرف مصدرها. يطبع من «سجل العينات» عند التسجيل أو الاستلام، ومن زر «طباعة اللابل» جنب كل عينة.</div>' +
-    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
-    '<label class="tiny">مقاس اللابل</label>' +
-    '<select class="in" id="lblSize" style="max-width:150px;direction:ltr"><option value="58"' + (lblSize !== '80' ? ' selected' : '') + '>58 mm</option><option value="80"' + (lblSize === '80' ? ' selected' : '') + '>80 mm</option></select>' +
-    '<button class="btn sm pri" id="lblSave">حفظ المقاس</button>' +
-    '<a class="btn sm" href="samples/index.html#/settings" target="_blank">لابل تجريبي من سجل العينات</a>' +
-    '</div><div class="tiny" id="lblMsg" style="margin-top:6px"></div></div></div>';
+  const labCard = '<div class="card" style="margin-bottom:12px"><div class="card-h">' + svg('labs', 15) +
+      '<span>بيانات المساحة والكليشيه</span><div class="grow"></div><span class="tiny">' + esc(settings.name || 'بدون اسم') + '</span></div>' +
+    '<div class="card-b" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+      '<a class="btn pri" href="#/workspace">اسم المختبر والعنوان والتليفون واللوجو والكليشيه</a>' +
+      '<a class="btn" href="#/workspaces">مساحات العمل</a>' +
+      '<span class="tiny">الاسم والعنوان والكليشيه بيظهروا في رأس كل تقرير.</span></div></div>';
 
   const body = '<div class="hd"><div><h1>الإعدادات والقوائم المرجعية</h1><div class="desc">القوائم اللي الحقول بتختار منها في كل التقارير — تضيف وتعدل براحتك</div></div></div>' +
-    '<div class="sgrid">' + cards + '</div>' +
+    labCard + '<div class="sgrid">' + cards + '</div>' +
     '<div class="card" style="margin-top:12px"><div class="card-h">' + svg('users', 15) + '<span>العملاء</span><div class="grow"></div><a class="btn sm" href="#/clients">إدارة العملاء والمشاريع</a></div>' +
-    '<div class="card-b tiny">العملاء والمشاريع بتتدار من صفحة «العملاء والمشاريع» عشان كل مشروع يبقى له بياناته واختباراته.</div></div>' +
-    labelCard;
+    '<div class="card-b tiny">العملاء والمشاريع بتتدار من صفحة «العملاء والمشاريع» عشان كل مشروع يبقى له بياناته واختباراته.</div></div>';
 
   $('#app').innerHTML = layout('settings', body, { labName: settings.name });
   bindChrome();
+
   $$('[data-add]').forEach(b => b.onclick = async () => {
     const k = b.getAttribute('data-add');
     const v = $('#in-' + k).value.trim(); if (!v) return;
     const items = (refs[k] || []).slice(); items.push(v);
     await Store.put('labs/' + Store.lab + '/refs/' + k, { items }); route();
   });
-  const lblBtn = $('#lblSave');
-  if (lblBtn) lblBtn.onclick = () => {
-    const ok = setLabelSize($('#lblSize').value);
-    $('#lblMsg').textContent = ok
-      ? 'اتحفظ المقاس، واللابل هيطبع عليه من سجل العينات.'
-      : 'سجل العينات لسه مفتوحش على الجهاز ده — افتح «سجل العينات» مرة وسجّل مختبرك، وبعدها المقاس يتحفظ.';
-  };
   $$('.delx').forEach(b => b.onclick = async () => {
     const k = b.getAttribute('data-k'), i = +b.getAttribute('data-i');
     const items = (refs[k] || []).slice(); items.splice(i, 1);
@@ -1034,7 +1454,7 @@ function refSelect(k, val, refs, listKey) {
 
 
 /* -------- تقرير اختبار التحميل: مطابق لتبويب Input في ملف الإكسل -------- */
-async function viewPlateReport(s, pr, cl, refs, settings, saved, code, test) {
+async function viewPlateReport(s, pr, cl, refs, settings, saved, code, test, lh) {
   const repId = code + '__' + test;
   const base = Object.assign({}, pr.header || {}, {
     project: pr.name || '', material: (pr.header && pr.header.material) || 'Sub Base',
@@ -1069,7 +1489,7 @@ async function viewPlateReport(s, pr, cl, refs, settings, saved, code, test) {
   }).join('');
 
   const testChips = (s.tests || []).map(t => '<a class="tabchip' + (t === test ? ' on' : '') + '" href="#/report/' + encodeURIComponent(code) + '?test=' + encodeURIComponent(t) + '">' + esc(t) + '</a>').join('');
-  const pHead = '<div class="print-only printhd"><div class="ph-row"><div class="ph-lab">' + esc(settings.name || CFG.labName) + '</div><div class="ph-meta">' + esc(todayISO()) + '</div></div><div class="ph-title">اختبار التحميل — ' + esc(test) + '</div><div class="ph-sub">' + esc(cl.name || '') + ' · ' + esc(pr.name || '') + ' · عينة ' + esc(code) + '</div></div>';
+  const pHead = letterheadHtml(lh) + '<div class="print-only printhd">' + reportBrandHtml(settings) + '<div class="ph-title">اختبار التحميل — ' + esc(test) + '</div><div class="ph-sub">' + esc(cl.name || '') + ' · ' + esc(pr.name || '') + ' · عينة ' + esc(code) + '</div></div>';
   const body = pHead + '<div class="hd"><div><h1>إدخال تقرير اختبار التحميل — ' + esc(test) + '</h1>' +
       '<div class="desc">' + esc(cl.name || '') + ' · ' + esc(pr.name || '') + ' · ' + esc(code) + '</div></div><div class="grow"></div>' +
       '<button class="btn" onclick="window.print()">طباعة</button>' +
@@ -1121,6 +1541,7 @@ async function viewPlateReport(s, pr, cl, refs, settings, saved, code, test) {
       header: collectHeader(), plate: { plateDia: $('[data-h="__dia"]') ? $('[data-h="__dia"]').value : '', bearingCapacity: $('#bc').value, backfill: $('[data-h="__bf"]') ? $('[data-h="__bf"]').value : '', stages: collectStages() },
       updatedAt: new Date().toISOString(), by: Store.user.name };
     await Store.put('labs/' + Store.lab + '/reports/' + repId, rec);
+    await markTestDone(s, test);
     if (toProject && s.projectId) await Store.put('labs/' + Store.lab + '/projects/' + s.projectId, { header: collectHeader() });
     $('#st').textContent = toProject ? 'تم الحفظ في التقرير وبيانات المشروع' : 'تم حفظ التقرير';
   };
@@ -1130,24 +1551,18 @@ async function viewPlateReport(s, pr, cl, refs, settings, saved, code, test) {
 
 async function viewReport(code, params) {
   const { samples, clients, projects, refs, reports, settings } = await loadAll();
-  let s = samples.find(x => x.code === code);
-  /* نظام إدارة العينات هو المصدر: لو العينة مش في مجموعة البوابة نقراها من سجله */
-  let srcRec = {};
+  const s = samples.find(x => x.code === code || x._id === code);
   if (!s) {
-    const src = readSamplesDB();
-    srcRec = (src.samples || []).find(x => (x.code || '') === code) || {};
-    if (srcRec.code) s = { code: srcRec.code, material: MAT2SEC[srcRec.mat] || 'concrete', tests: srcRec.tests || [], projectId: '', clientId: '', createdAt: srcRec.date, _src: true };
+    $('#app').innerHTML = layout('samples', '<div class="card"><div class="card-b">العينة مش موجودة في سجل العينات — ارجع للسجل واختار عينة. <a class="btn sm" href="#/samples">السجل</a></div></div>', { labName: settings.name });
+    bindChrome(); return;
   }
-  if (!s) { $('#app').innerHTML = layout('samples', '<div class="card"><div class="card-b">العينة مش موجودة في سجل العينات</div></div>', { labName: settings.name }); bindChrome(); return; }
-  let pr = projects.find(p => p._id === s.projectId) || {};
-  if (!pr.name && srcRec.project) pr = Object.assign({}, pr, { name: srcRec.project });
-  let cl = clients.find(c => c._id === s.clientId) || {};
-  if (!cl.name && srcRec.client) cl = Object.assign({}, cl, { name: srcRec.client });
+  const pr = projects.find(p => p._id === s.projectId) || { name: s.projectName || '' };
+  const cl = clients.find(c => c._id === s.clientId) || { name: s.clientName || '' };
   if (!(s.tests || []).length && !params.get('test')) {
     const body0 = '<div class="hd"><div><h1>إدخال التقرير</h1><div class="desc">' + esc(cl.name || '') + ' · ' + esc(pr.name || '') + ' · ' + esc(s.code) + '</div></div><div class="grow"></div>' +
       '<a class="btn" href="#/samples">سجل العينات</a></div>' +
       '<div class="card"><div class="card-b" style="text-align:center;padding:26px"><div style="font-weight:800;font-size:16px;margin-bottom:6px">العينة دي ما فيهاش اختبارات مسجلة</div>' +
-      '<div class="tiny" style="margin-bottom:14px">اختار الاختبارات من نظام إدارة العينات أولاً، وبعدين تقدر تدخل تقرير كل اختبار من هنا</div>' +
+      '<div class="tiny" style="margin-bottom:14px">افتح العينة من سجل العينات واختار اختباراتها، وبعدين تقدر تدخل نتايج كل اختبار من هنا</div>' +
       '<a class="btn pri" href="#/samples">فتح سجل العينات</a></div></div>';
     $('#app').innerHTML = layout('samples', body0, { labName: settings.name }); bindChrome(); return;
   }
@@ -1157,7 +1572,8 @@ async function viewReport(code, params) {
   const ph = Object.assign({}, pr.header || {}, { material: CFG.materials[s.material], orderNo: s.orderNo || '', testCode: test, testNumber: s.code });
   const hdr = Object.assign(ph, (saved && saved.header) || {});
   const inp = (saved && saved.input) || { rows: [] };
-  if (s.material === 'plate') { return viewPlateReport(s, pr, cl, refs, settings, saved, code, test); }
+  const lh = await loadLetterhead();
+  if (s.material === 'plate') { return viewPlateReport(s, pr, cl, refs, settings, saved, code, test, lh); }
   const tspec = TEST_SPECS[test];
   const spec = (tspec && tspec.cols) ? tspec : (TEST_INPUT[s.material] || TEST_INPUT.soil);
 
@@ -1176,7 +1592,7 @@ async function viewReport(code, params) {
     '<td><button class="btn sm" data-del="' + i + '">حذف</button></td></tr>').join('');
 
   const testChips = (s.tests || []).map(t => '<a class="tabchip' + (t === test ? ' on' : '') + '" href="#/report/' + encodeURIComponent(code) + '?test=' + encodeURIComponent(t) + '">' + esc(t) + '</a>').join('');
-  const printHead = '<div class="print-only printhd"><div class="ph-row"><div class="ph-lab">' + esc(settings.name || CFG.labName) + '</div><div class="ph-meta">' + esc(todayISO()) + '</div></div><div class="ph-title">' + esc((tspec && tspec.title) || test) + ' — ' + esc(test) + '</div><div class="ph-sub">' + esc(cl.name || '') + ' · ' + esc(pr.name || '') + ' · عينة ' + esc(s.code) + '</div></div>';
+  const printHead = letterheadHtml(lh) + '<div class="print-only printhd">' + reportBrandHtml(settings) + '<div class="ph-title">' + esc((tspec && tspec.title) || test) + ' — ' + esc(test) + '</div><div class="ph-sub">' + esc(cl.name || '') + ' · ' + esc(pr.name || '') + ' · عينة ' + esc(s.code) + '</div></div>';
   const printSign = '<div class="print-only printsign"><div class="sg"><span>فني المختبر</span><b></b></div><div class="sg"><span>مشرف المختبر</span><b></b></div><div class="sg"><span>مدير الجودة</span><b></b></div></div>';
   const body = printHead + '<div class="hd"><div><h1>' + esc((tspec && tspec.title) || ('إدخال التقرير — ' + test)) + '</h1><div class="desc">' + esc(cl.name || '') + ' · ' + esc(pr.name || '') + ' · ' + esc(s.code) + ((tspec && tspec.std) ? ' · ' + esc(tspec.std) : '') + '</div></div><div class="grow"></div>' +
 '<button class="btn" onclick="window.print()">طباعة</button>' +
@@ -1222,6 +1638,7 @@ async function viewReport(code, params) {
   const save = async (toProject) => {
     const rec = { code, test, material: s.material, projectId: s.projectId, clientId: s.clientId, header: collectHeader(), input: { rows: collectRows() }, updatedAt: new Date().toISOString(), by: Store.user.name };
     await Store.put('labs/' + Store.lab + '/reports/' + repId, rec);
+    await markTestDone(s, test);
     if (toProject && s.projectId) await Store.put('labs/' + Store.lab + '/projects/' + s.projectId, { header: collectHeader() });
     $('#st').textContent = toProject ? 'تم الحفظ في التقرير وبيانات المشروع' : 'تم حفظ التقرير';
   };
@@ -1244,19 +1661,35 @@ function viewBlocked(pageKey) {
 /* المستخدمون: في فايربيز lab_users/{email} — كل مختبر بيشوف مستخدميه بس */
 async function loadUsers() {
   if (!LIVE) return LS.get('users', {}) || {};
+  /* أعضاء المساحة هم المصدر؛ ولو مفيش نرجع للفهرس القديم */
+  let rows = [];
+  try { rows = await Store.list('labs/' + Store.lab + '/members'); } catch (e) { rows = []; }
+  if (rows.length) {
+    const out = {};
+    rows.forEach(r => { const em = String(r._id || r.email || '').toLowerCase(); if (em) out[em] = Object.assign({}, r, { email: em }); });
+    return out;
+  }
   const d = await Store.get('labs/' + Store.lab + '/users/main');
   return (d && d.byEmail) || {};
 }
 async function saveUser(email, rec) {
   email = String(email || '').toLowerCase().trim();
   const prev = (await loadUsers())[email] || {};
-  const rec2 = { name: rec.name || '', role: rec.role, lab: Store.lab, active: rec.active !== false, pages: rec.pages || [],
-                 uid: rec.uid || prev.uid || '' };
+  const rec2 = { name: rec.name || '', role: rec.role, active: rec.active !== false, pages: rec.pages || [],
+                 mat: rec.mat || '', joinedAt: prev.joinedAt || new Date().toISOString() };
   if (!LIVE) { const all = LS.get('users', {}) || {}; all[email] = rec2; LS.set('users', all); return; }
-  /* 1) مستند المستخدم اللي الدخول بيقراه  2) فهرس مختبره عشان صفحة المستخدمين */
-  await Store.put('lab_users/' + email, rec2);
-  const all = await loadUsers(); all[email] = rec2;
-  await Store.put('labs/' + Store.lab + '/users/main', { byEmail: all });
+  /* ١) عضوية المساحة — الدور الرسمي هنا */
+  await Store.put('labs/' + Store.lab + '/members/' + docId(email), Object.assign({ email: email }, rec2));
+  /* ٢) فهرس مساحات المستخدم عشان يدخل ويختار المساحة */
+  let u = null;
+  try { u = await Store.get('lab_users/' + docId(email)); } catch (e) { u = null; }
+  const labs = Object.assign({}, (u && u.labs) || {});
+  if (!Object.keys(labs).length && u && u.lab && u.role) labs[u.lab] = u.role;
+  labs[Store.lab] = rec2.role;
+  await Store.put('lab_users/' + docId(email), {
+    name: rec2.name || (u && u.name) || '', lab: Store.lab, labs: labs,
+    active: rec2.active, pages: rec2.pages
+  });
 }
 
 async function viewUsers() {
@@ -1428,10 +1861,17 @@ async function route() {
     if (parts[0] === 'home') await viewHome();
     else if (parts[0] === 'users') await viewUsers();
     else if (parts[0] === 'perms') await viewPerms(params);
-    else if (parts[0] === 'samples') await viewSamples(params);
+    else if (parts[0] === 'samples') {
+      if (parts[1] === 'new') await viewSampleForm(null);
+      else if (parts[1] === 'edit') await viewSampleForm(parts[2]);
+      else if (parts[1] === 'view') await viewSampleCard(parts[2]);
+      else await viewSamples(params);
+    }
     else if (parts[0] === 'clients') await viewClients();
     else if (parts[0] === 'section') await viewSection(parts[1], params);
     else if (parts[0] === 'settings') await viewSettings();
+    else if (parts[0] === 'workspace') await viewWorkspace();
+    else if (parts[0] === 'workspaces') await viewWorkspaces();
     else if (parts[0] === 'report') await viewReport(decodeURIComponent(parts[1]), params);
     else await viewHome();
   } catch (e) {
@@ -1441,9 +1881,9 @@ async function route() {
 }
 
 window.addEventListener('hashchange', route);
-if (!LIVE) seedDemo();
 /* الإقلاع: لو راجع من صفحة جوجل (redirect) نكمّل الدخول، وبعدين نفتح الشاشة */
 (async function boot() {
+  cleanLegacyStorage();
   let authErr = null;
   if (AUTH && AUTH.configured) {
     try {
@@ -1452,9 +1892,9 @@ if (!LIVE) seedDemo();
     } catch (e) {}
   }
   await Store.resume();
+  if (Store.user && AUTH && AUTH.configured) { try { await Store.attachProfile(Store.user.email, Store.user.name); } catch (e) {} }
   if (authErr) sessionStorage.setItem('elk_login_err', authErr);
   route();
-  ensureSourceDB(() => { seedSourceDemo(); route(); });
 })();
 
 /* إعادة رسم الصفحة الحالية عند تغيير اللغة */

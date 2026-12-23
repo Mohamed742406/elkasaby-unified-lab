@@ -107,3 +107,6 @@ const TEST_SPECS = {
 'D1196': { title:'اختبار التحميل غير المتكرر — D1196', std:'ASTM D1196',
   cols:[['point','النقطة'],['load','الحمل kN'],['settle','الهبوط mm'],['time','الزمن دقيقة'],['note','ملاحظات']] }
 };
+
+/* مادة كل اختبار (من أقسام الملف) — بيستخدمها سجل العينات */
+const TEST_MAT = {'C39':'concrete','C40':'concrete','C42':'concrete','C29':'concrete','C117':'concrete','C127':'concrete','C128':'concrete','C131':'concrete','C136':'concrete','C142':'concrete','C88':'concrete','D2419':'concrete','D4791':'concrete','D6927':'asphalt','D2726':'asphalt','D2041':'asphalt','D2172':'asphalt','D6307':'asphalt','D2042':'asphalt','D4402':'asphalt','D2170':'asphalt','D2872':'asphalt','D113':'asphalt','D3549':'asphalt','D4867':'asphalt','D6931':'asphalt','D2995':'asphalt','D6913':'soil','D422':'soil','D4318':'soil','D1883':'soil','D698':'soil','D1557':'soil','D2216':'soil','D854':'soil','D7928':'soil','D2487':'soil','D2488':'soil','D3282':'soil','D3080':'soil','D4718':'soil','D1556':'soil','D1586':'soil','D1194':'plate','D1195':'plate','D1196':'plate'};

@@ -8,7 +8,6 @@ PAGES.settings = {
 
     html += '<div class="phead"><div class="h"><h1>' + esc(t("set.title")) + "</h1><p>" + esc(t("set.sub")) + "</p></div>" +
       '<div class="acts">' +
-      '<button class="btn sm ghost" id="stDemo">' + IC.flask + esc(t("c.demo")) + "</button>" +
       '<button class="btn sm ghost" id="stReset">' + IC.reset + esc(t("c.reset")) + "</button>" +
       '<button class="btn sm ghost" id="stExport">' + IC.down + esc(t("c.export")) + "</button>" +
       '<button class="btn sm ghost" id="stImport">' + IC.up + esc(t("c.import")) + "</button>" +
@@ -128,7 +127,6 @@ PAGES.settings = {
       '<div class="row" style="gap:8px">' +
       '<button class="btn sm ghost" id="stExportAll">' + IC.down + esc(t("set.exportAll")) + "</button>" +
       '<button class="btn sm ghost" id="stImportAll">' + IC.up + esc(t("set.importAll")) + "</button>" +
-      '<button class="btn sm ghost" id="stClearDemo">' + IC.flask + esc(t("set.resetDemoOnly")) + "</button>" +
       '<button class="btn sm red" id="stResetAll">' + IC.trash + esc(t("set.resetAll")) + "</button>" +
       "</div>" +
       '<div class="muted" style="margin-top:9px">' + esc(t("set.sampleDataHint")) + " · " +
@@ -352,13 +350,6 @@ PAGES.settings = {
       LBL.printList([demo], size);
     };
 
-    $("#stDemo", view).onclick = function () {
-      $("#stNameAr", view).value = "مختبر تجريبي للاختبارات";
-      $("#stNameEn", view).value = "Demo Testing Laboratory";
-      $("#stPrefix", view).value = "DM";
-      drawPreview();
-      toast(t("set.saved"));
-    };
     $("#stReset", view).onclick = function () {
       confirmDlg(t("c.reset"), esc(LANG === "en" ? "Reset this laboratory's settings to their defaults? Samples are not touched." : "إرجاع إعدادات هذا المختبر للوضع الافتراضي؟ العينات مش هتتأثر."), t("c.yes"), function () {
         var fresh = defaultLab(LAB().nameAr, LAB().nameEn);
@@ -404,7 +395,6 @@ PAGES.settings = {
         }, false);
       });
     };
-    $("#stClearDemo", view).onclick = function () { clearDemoSamples(); PAGES.settings.render($("#view")); };
     $("#stResetAll", view).onclick = function () {
       if (window.LSSSync && LSSSync.locked && LSSSync.locked()) { toast(t("acc.locked"), "err"); return; }
       confirmDlg(t("set.resetT"), esc(t("set.resetMsg")), t("c.delete"), function () {

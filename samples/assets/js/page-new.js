@@ -21,7 +21,6 @@ PAGES.new = {
     var html = "";
     html += '<div class="phead"><div class="h"><h1>' + esc(t("new.title")) + "</h1><p>" + esc(t("new.sub")) + "</p></div>" +
       '<div class="acts">' +
-      (can("io") ? '<button class="btn sm ghost" id="nDemo">' + IC.flask + esc(t("c.demo")) + "</button>" : "") +
       '<button class="btn sm ghost" id="nReset">' + IC.reset + esc(t("c.reset")) + "</button>" +
       (can("io") ? '<button class="btn sm ghost" id="nExport">' + IC.down + esc(t("c.export")) + "</button>" : "") +
       (can("io") ? '<button class="btn sm ghost" id="nImport">' + IC.up + esc(t("c.import")) + "</button>" : "") +
@@ -258,27 +257,6 @@ PAGES.new = {
         ]
       });
     }
-
-    var btnDemo = $("#nDemo", view);
-    if (btnDemo) btnDemo.onclick = function () {
-      var d = todayISO();
-      chosen.mat = "C";
-      $$("button[data-mat]", seg).forEach(function (o) { o.classList.toggle("on", o.getAttribute("data-mat") === "C"); });
-      $("#fDatei", view).value = d;
-      $("#fTimei", view).value = "09:30";
-      $("#fProjecti", view).value = LANG === "en" ? "Demo project - Tower B" : "مشروع تجريبي - برج B";
-      $("#fClienti", view).value = LANG === "en" ? "Demo consultant" : "استشاري تجريبي";
-      $("#fSitei", view).value = LANG === "en" ? "Building B - 2nd floor - axis 5" : "مبنى B - الدور الثاني - محور 5";
-      $("#fSampleri", view).value = LANG === "en" ? "Demo technician" : "فني تجريبي";
-      $("#fDesci", view).value = LANG === "en" ? "Concrete C35 - column C5" : "خرسانة C35 - عمود C5";
-      $("#fQtyi", view).value = "3";
-      $("#fRemarksi", view).value = "";
-      $$("[data-cf]", view).forEach(function (inp, i) { inp.value = LANG === "en" ? "Demo " + (i + 1) : "تجريبي " + (i + 1); });
-      demoPending = true;
-      clearErrs();
-      updatePreview();
-      toast(t("new.demoLoaded"));
-    };
 
     $("#nReset", view).onclick = function () {
       chosen.mat = "";

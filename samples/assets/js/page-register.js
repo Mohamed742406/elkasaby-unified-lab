@@ -11,7 +11,6 @@ PAGES.register = {
     var headSub = can("viewAll") ? (me.role === "lab" ? t("reg.labSub") : t("reg.sub")) : t("reg.mineSub");
     html += '<div class="phead"><div class="h"><h1>' + esc(headTitle) + "</h1><p>" + esc(headSub) + "</p></div>" +
       '<div class="acts">' +
-      (can("io") ? '<button class="btn sm ghost" id="rDemo">' + IC.flask + esc(t("c.demo")) + "</button>" : "") +
       (can("io") ? '<button class="btn sm ghost" id="rReset">' + IC.reset + esc(t("c.reset")) + "</button>" : "") +
       (can("io") ? '<button class="btn sm ghost" id="rExport">' + IC.down + esc(t("c.export")) + "</button>" : "") +
       (can("io") ? '<button class="btn sm ghost" id="rImport">' + IC.up + esc(t("c.import")) + "</button>" : "") +
@@ -145,8 +144,6 @@ PAGES.register = {
       if (!rows.length) { toast(t("reg.empty"), "err"); return; }
       printRegister(rows);
     };
-    var bDemo = $("#rDemo", view);
-    if (bDemo) bDemo.onclick = function () { loadDemoSamples(); draw(); renderSidebar(); };
     var bReset = $("#rReset", view);
     if (bReset) bReset.onclick = function () { clearDemoSamples(); draw(); renderSidebar(); };
     var bExp = $("#rExport", view);
