@@ -1,24 +1,255 @@
-خطوة واحدة في كونسول فايربيز (المالك بس) — بعدها مساحات العمل شغالة من غير كونسول:
+قواعد فايربيز الكاملة لمشروع elkasaby-lab-reports (نسخة موحّدة)
 
-١) Firestore → Rules
-٢) انسخ الكتلة اللي تحت الخط بالكامل والصقها **جوه** service cloud.firestore { }
-   بعد آخر قوس إغلاق للبلوكات الموجودة (يعني قبل آخر قوس في الملف).
-   متمسحش أي قواعد قديمة — منصاتك التانية (reports / concrete_reports / profiles / tests / sampleUsers / sampleLabs) شغالة بقواعدها.
-٣) Publish.
+الطريقة: Firestore → Rules → حدد كل اللي في المربع وامسحه → الصق الملف كله من أول
+rules_version لآخر قوس → Publish. الملف ده بديل كامل، مش بلوك يتضاف.
 
-الكتلة دي بتضيف: مساحات عمل متعددة (workspaces)، أعضاء كل مساحة (labs/{lab}/members)،
-وسجل العينات والتقارير على نفس الحساب. الحساب القديم اللي ليه lab + role في lab_users لسه شغال.
+بيغطي: تقارير QR (reports / concrete_reports / asphalt_reports)، منصة المحطة
+(station_users / station_labs)، منصات الخرسانة والأسفلت (profiles / tests / asphalt_counter)،
+نظام إدارة العينات (sampleUsers / sampleLabs / sampleInvites)،
+والنظام الموحد (lab_users / workspaces / labs).
 
--------------------- انسخ من السطر اللي بعده --------------------
+-------------------- الملف كامل من السطر اللي بعده --------------------
+rules_version = '2';
+/* ============================================================
+   elkasaby-lab-reports — ملف القواعد الكامل (نسخة موحّدة)
+   بيغطي كل الأنظمة على نفس المشروع:
+     • تقارير QR: reports / concrete_reports / asphalt_reports
+     • منصة المحطة: station_users / station_labs
+     • منصات الخرسانة والأسفلت: profiles / tests / asphalt_counter
+     • نظام إدارة العينات: sampleUsers / sampleLabs / sampleInvites
+     • النظام الموحد: lab_users / workspaces / labs
+   أساسه: ملف ٢١ ديسمبر الكامل + قواعد العينات المشددة (نسخة ٢) +
+   بلوك مساحات العمل الجديد للنظام الموحد.
+   ============================================================ */
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /reports/{tok} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com'
+        && request.resource.data.keys().hasAll(['id','fp','hfp','html','at','status']);
+      allow update: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','supersededBy']);
+      allow delete: if false;
+    }
+    match /concrete_reports/{tok} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com'
+        && request.resource.data.keys().hasAll(['id','fp','hfp','html','at','status']);
+      allow update: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','supersededBy']);
+      allow delete: if false;
+    }
 
-  match /databases/{udb2}/documents {
+    // === ConcreteCraft station sync ===
+
+    function stEmail() { return request.auth.token.email.lower(); }
+    function stUser() { return /databases/$(db)/documents/station_users/$(stEmail()); }
+    function stSigned() { return request.auth != null && request.auth.token.email_verified == true; }
+    function stMember(lab) { return stSigned() && exists(stUser()) && get(stUser()).data.lab == lab; }
+    function stRole() { return get(stUser()).data.role; }
+    function stCanWrite(bucket) {
+      return stRole() == 'manager'
+        || (stRole() == 'operator' && (bucket.matches('(inward|deliveries|production|waste|adj)_.*') || bucket in ['over', 'inFields', 'dlFields', 'clientsraw']))
+        || (stRole() == 'technician' && bucket in ['cube', 'cubesraw']);
+    }
+
+    match /station_users/{email} {
+      allow get: if stSigned() && stEmail() == email;
+      allow list: if stSigned() && exists(stUser()) && stRole() == 'manager' && resource.data.lab == get(stUser()).data.lab;
+      allow create, update: if stSigned() && exists(stUser()) && stRole() == 'manager'
+        && request.resource.data.lab == get(stUser()).data.lab
+        && request.resource.data.role in ['manager', 'operator', 'technician'];
+      allow delete: if stSigned() && exists(stUser()) && stRole() == 'manager' && resource.data.lab == get(stUser()).data.lab && email != stEmail();
+    }
+
+    match /station_labs/{lab}/m/{doc} {
+      allow read, create, update: if stMember(lab);
+    }
+
+    match /station_labs/{lab}/b/{bucket} {
+      allow read: if stMember(lab);
+      allow create, update: if stMember(lab) && stCanWrite(bucket);
+      allow delete: if false;
+    }
+
+    match /station_labs/{lab}/audit/{id} {
+      allow create: if stMember(lab) && request.resource.data.by == stEmail();
+      allow read: if stMember(lab) && stRole() == 'manager';
+      allow update, delete: if false;
+    }
+
+    // === Asphalt platform sync (profiles + tests) ===
+
+    match /profiles/{doc} {
+      allow read: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com';
+      allow create, update: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com'
+        && request.resource.data.keys().hasOnly(['json','nameAr','refAr','lab','updatedAt','by']);
+      allow delete: if false;
+    }
+    match /tests/{doc} {
+      allow read: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com';
+      allow create, update: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com'
+        && request.resource.data.keys().hasOnly(['json','tab','profile','profileName','method','ref','lab','updatedAt','by']);
+      allow delete: if false;
+    }
+
+    // === Asphalt platform: QR verification reports ===
+    match /asphalt_reports/{tok} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com'
+        && request.resource.data.keys().hasAll(['id','fp','hfp','html','at','status']);
+      allow update: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','supersededBy']);
+      allow delete: if false;
+    }
+    match /asphalt_counter/{doc} {
+      allow read, create, update: if request.auth != null
+        && request.auth.token.email == 'elkasaby1988@gmail.com';
+      allow delete: if false;
+    }
+
+    /* ---------------- helpers ---------------- */
+    function s2ok()   { return request.auth != null && request.auth.token.email_verified == true; }
+    function s2mail() { return request.auth.token.email.lower(); }
+    function s2uid()  { return request.auth.uid; }
+
+    /* ---- عضو سجل العينات ---- */
+    function s2Mem()      { return /databases/$(db)/documents/sampleUsers/$(s2mail()); }
+    function s2mem()      { return get(s2Mem()).data; }
+    function s2member()   { return s2ok() && exists(s2Mem()) && s2mem().get('active', true) != false
+                                   && (s2mem().get('uid', '') == '' || s2mem().get('uid', '') == s2uid()); }
+    function s2lab()      { return s2mem().labId; }
+    function s2role()     { return s2mem().role; }
+    function s2in(lab)    { return s2member() && s2lab() == lab; }
+    function s2top()      { return s2role() in ['admin','gm']; }
+    function s2register() { return s2role() in ['admin','gm','officer','site']; }
+    function s2labwork()  { return s2role() in ['admin','gm','lab','quality']; }
+    function s2MatOk(v)   { return v in ['C','S','A']; }
+    function s2StatusOk(v){ return v in ['site','office','lab','draft','submitted','returned','approved']; }
+    function s2CodeOk(v)  { return v is string && v.size() >= 6 && v.size() <= 40; }
+
+    /* ============================================================
+       ١) سجل العينات — المستخدمون
+       ============================================================ */
+    match /sampleUsers/{mail} {
+      /* كل واحد يقرا مستنده هو، والمدير يقرا مستخدمي مختبره */
+      allow get: if s2ok() && (mail == s2mail() || (s2member() && s2top() && resource.data.labId == s2lab()));
+      allow list: if false;
+
+      /* أول تشغيل: اللي داخل بجوجل يعمل مستنده هو كمدير لمختبر جديد،
+         وبعد كده مدير المختبر يضيف باقي الأعضاء في نفس المختبر */
+      allow create: if s2ok() && (
+        (mail == s2mail()
+          && request.resource.data.uid == s2uid()
+          && request.resource.data.role == 'admin'
+          && request.resource.data.labId is string
+          && request.resource.data.labId.size() > 0)
+        || (s2member() && s2top()
+          && request.resource.data.labId == s2lab()
+          && request.resource.data.role in ['admin','gm','officer','lab','quality','site'])
+      );
+
+      /* المدير يضيف/يعدّل أعضاء مختبره (نفس المختبر، ودور معروف) */
+      allow update: if s2ok() && s2member() && s2top()
+        && resource.data.labId == s2lab()
+        && request.resource.data.labId == s2lab()
+        && request.resource.data.role in ['admin','gm','officer','lab','quality','site']
+        && request.resource.data.uid == resource.data.uid;
+
+      /* صاحب المستند يكتب uid بتاعه هو بس، ومفيش أي حقل تاني */
+      allow update: if s2ok() && mail == s2mail()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid'])
+        && request.resource.data.uid == s2uid();
+
+      allow delete: if s2ok() && s2member() && s2top()
+        && resource.data.labId == s2lab() && mail != s2mail();
+    }
+
+    /* ============================================================
+       ٢) سجل العينات — المختبر وبياناته
+       ============================================================ */
+    match /sampleLabs/{lab} {
+      allow get: if s2in(lab);
+      allow list: if false;
+      /* أول إنشاء للمختبر: صاحبه هو اللي أنشأه */
+      allow create: if s2ok() && request.resource.data.owner is string
+        && request.resource.data.owner == s2mail();
+      allow update: if s2in(lab) && (s2top() || resource.data.owner == s2mail());
+      allow delete: if false;
+    }
+
+    /* العينات: الحقول الحساسة ثابتة بعد الإنشاء، والحالة والمادة منفصلين ومحدودين */
+    match /sampleLabs/{lab}/samples/{id} {
+      allow get: if s2in(lab);
+      allow list: if s2in(lab);
+
+      allow create: if s2in(lab) && s2register()
+        && s2CodeOk(request.resource.data.code)
+        && s2MatOk(request.resource.data.mat)
+        && s2StatusOk(request.resource.data.status)
+        && request.resource.data.status in ['site','office']
+        && request.resource.data.ownerUid is string
+        && (request.resource.data.ownerUid == s2uid() || s2top())
+        && request.resource.data.del == false;
+
+      allow update: if s2in(lab)
+        && (s2labwork() || s2top()
+            || resource.data.get('ownerUid', '') == s2uid()
+            || resource.data.get('assignedUid', '') == s2uid())
+        /* الكود والمادة والمالك مش بيتغيروا بعد ما يتكتبوا
+           (العينات القديمة اللي لسه مفيهاش الحقول بتتكتب أول مرة) */
+        && (!('code' in resource.data) || request.resource.data.code == resource.data.code)
+        && (!('mat' in resource.data) || request.resource.data.mat == resource.data.mat)
+        && (!('ownerUid' in resource.data) || request.resource.data.ownerUid == resource.data.ownerUid)
+        && s2CodeOk(request.resource.data.code)
+        && s2MatOk(request.resource.data.mat)
+        && s2StatusOk(request.resource.data.status)
+        /* الحالة النهائية والاعتماد للمختبر والمديرين بس */
+        && (request.resource.data.status != 'approved' || s2labwork() || s2top())
+        /* تغيير المسؤول المكلّف للمختبر والمديرين بس */
+        && (request.resource.data.get('assignedUid', '') == resource.data.get('assignedUid', '')
+            || s2labwork() || s2top());
+
+      allow delete: if s2in(lab) && s2top();
+    }
+
+    /* الصور والإشعارات والعملاء والاختبارات وخلافه تحت المختبر */
+    match /sampleLabs/{lab}/{coll}/{id} {
+      allow get: if s2in(lab);
+      allow list: if s2in(lab);
+      allow create, update: if s2in(lab) && coll != 'samples'
+        && (coll != 'photos' || s2register() || s2labwork());
+      allow delete: if s2in(lab) && s2top() && coll != 'samples';
+    }
+
+    /* أكواد الدعوة */
+    match /sampleInvites/{code} {
+      allow get: if s2ok();
+      allow list: if false;
+      allow create, update: if s2ok() && s2member() && s2top()
+        && request.resource.data.labId == s2lab();
+      allow delete: if s2ok() && s2member() && s2top() && resource.data.labId == s2lab();
+    }
 
     function signed() { return request.auth != null && request.auth.token.email_verified == true; }
     function myEmail() { return request.auth.token.email.lower(); }
-    function meDoc() { return /databases/$(udb2)/documents/lab_users/$(myEmail()); }
+    function meDoc() { return /databases/$(db)/documents/lab_users/$(myEmail()); }
     function meData() { return get(meDoc()).data; }
-    function wsDoc(lab) { return /databases/$(udb2)/documents/workspaces/$(lab); }
-    function memDoc(lab) { return /databases/$(udb2)/documents/labs/$(lab)/members/$(myEmail()); }
+    function wsDoc(lab) { return /databases/$(db)/documents/workspaces/$(lab); }
+    function memDoc(lab) { return /databases/$(db)/documents/labs/$(lab)/members/$(myEmail()); }
 
     /* ---------- العضوية ---------- */
     function hasMem(lab) { return signed() && exists(memDoc(lab)); }
@@ -35,11 +266,11 @@
 
     /* صلاحيات الصفحات: المدير العام والمدير الفني كل حاجة،
        وباقي الأدوار حسب شاشة الصلاحيات، والاستثناء الشخصي (pages) يغلب الدور. */
-    function permsDoc(lab) { return /databases/$(udb2)/documents/labs/$(lab)/roleperm; }
+    function permsDoc(lab) { return /databases/$(db)/documents/labs/$(lab)/roleperm; }
     function hasPage(lab, page) {
       return canEnter(lab) && (
         isTop(lab) ||
-        (hasMem(lab) && page in get(memDoc(lab)).data.pages) ||
+        (hasMem(lab) && page in get(memDoc(lab)).data.get('pages', [])) ||
         (exists(permsDoc(lab)) && roleOf(lab) in get(permsDoc(lab)).data.perms &&
          page in get(permsDoc(lab)).data.perms[roleOf(lab)])
       );
@@ -62,9 +293,24 @@
         (exists(meDoc()) && isTop(meData().lab) && 'labs' in resource.data && meData().lab in resource.data.labs)
       );
       allow list: if false;
-      allow create, update: if signed() && (
-        email == myEmail() ||
-        (exists(meDoc()) && isTop(meData().lab) && 'labs' in request.resource.data && meData().lab in request.resource.data.labs)
+      /* المستخدم يكتب مستنده هو، لكن ميقدرش يربط نفسه بمساحة مش عضو فيها ولا يرفع دوره بنفسه */
+      allow create: if signed() && (
+        (email == myEmail()
+          && (hasMem(request.resource.data.lab) || isOwner(request.resource.data.lab))
+          && (request.resource.data.get('uid', '') == '' || request.resource.data.uid == request.auth.uid))
+        || (exists(meDoc()) && isTop(meData().lab) && 'labs' in request.resource.data && meData().lab in request.resource.data.labs)
+      );
+      allow update: if signed() && (
+        (email == myEmail()
+          && (!('lab' in request.resource.data)
+              || request.resource.data.lab == resource.data.get('lab', '')
+              || hasMem(request.resource.data.lab)
+              || isOwner(request.resource.data.lab))
+          && (!('role' in request.resource.data)
+              || request.resource.data.role == resource.data.get('role', ''))
+          && (request.resource.data.get('uid', '') == ''
+              || request.resource.data.uid == request.auth.uid))
+        || (exists(meDoc()) && isTop(meData().lab) && 'labs' in request.resource.data && meData().lab in request.resource.data.labs)
       );
       allow delete: if signed() && email != myEmail() && exists(meDoc()) && isTop(meData().lab)
         && 'labs' in resource.data && meData().lab in resource.data.labs;
@@ -151,3 +397,4 @@
       allow read, write: if false;
     }
   }
+}
