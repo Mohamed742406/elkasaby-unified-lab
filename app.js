@@ -1201,7 +1201,7 @@ async function viewSection(key, params) {
       '</aside>' +
       '<div class="sec-main">' +
         '<div class="sec-mbar"><select class="in" id="testSel" aria-label="اختبار"></select></div>' +
-        '<div class="sec-frame"><iframe id="fr" src="' + sec.entry + '" title="' + esc(sec.name) + '"></iframe></div>' +
+        '<div class="sec-frame"><iframe id="fr" allowfullscreen webkitallowfullscreen mozallowfullscreen src="' + sec.entry + '" title="' + esc(sec.name) + '"></iframe></div>' +
       '</div>' +
     '</div></div>';
   $('#app').innerHTML = layout('section:' + sec.key, body, { labName: settings.name });

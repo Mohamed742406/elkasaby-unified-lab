@@ -219,7 +219,7 @@
         if (a === 'in') zoom(1.35); else if (a === 'out') zoom(1 / 1.35);
         else if (a === 'rot') { rot = (rot + 90) % 360; apply(); }
         else if (a === 'fit') { sc = 1; rot = 0; tx = 0; ty = 0; apply(); }
-        else if (a === 'close') m.remove();
+        else if (a === 'close') { try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} m.remove(); }
       };
     });
     img.ondblclick = function () { if (sc > 1.2) { sc = 1; tx = 0; ty = 0; } else { sc = 2.4; } apply(); };
@@ -237,6 +237,8 @@
     body.addEventListener('pointerup', function (e) { drag = null; delete pts[e.pointerId]; if (Object.keys(pts).length < 2) pinch = null; });
     body.addEventListener('pointercancel', function () { drag = null; pinch = null; pts = {}; });
     m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+    /* شاشة كاملة لو المتصفح سامح، وإلا يفضل على مساحة الصفحة */
+    try { if (m.requestFullscreen) { var pr = m.requestFullscreen(); if (pr && pr.catch) pr.catch(function () {}); } } catch (e) {}
     document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { m.remove(); document.removeEventListener('keydown', esc); } });
     apply();
   }
