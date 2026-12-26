@@ -5,9 +5,23 @@ let proctorChart = null;
         // =============================================
         // INITIALIZATION
         // =============================================
+        /* شارت وهمي: لو الرسم مش ممكن (كانفس مخفي أو بيانات غير صالحة) الكود يكمّل حسابات
+           من غير ما يرمي خطأ — الشارت الحقيقي يترسم أول ما التبويب يظهر */
+        function proctorChartStub() {
+            const ds = () => ({ data: [] });
+            return {
+                data: { datasets: [ds(), Object.assign(ds(), { hidden: true }), ds()] },
+                options: { scales: { x: { title: { text: '' } }, y: { title: { text: '' } } } },
+                update: function () {}, resize: function () {}, stop: function () {}, destroy: function () {}, canvas: null
+            };
+        }
         function initializeProctorChart() {
-            const ctx = document.getElementById('proctorChart').getContext('2d');
-            proctorChart = new Chart(ctx, {
+            try {
+                const cv = document.getElementById('proctorChart');
+                if (!cv) { proctorChart = proctorChartStub(); return null; }
+                try { const prev = (window.Chart && Chart.getChart) ? Chart.getChart(cv) : null; if (prev) prev.destroy(); } catch (e) {}
+                const ctx = cv.getContext('2d');
+                proctorChart = new Chart(ctx, {
                 type: 'scatter',
                 data: {
                     datasets: [
@@ -66,6 +80,8 @@ let proctorChart = null;
                     plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 14, font: { size: 11 } } } }
                 }
             });
+            } catch (e) { proctorChart = proctorChartStub(); return null; }
+            return proctorChart;
         }
 
         function getProctorUnitSystem() {
@@ -85,7 +101,7 @@ let proctorChart = null;
                 document.getElementById('correctedCurveLegend').style.display = 'none';
                 proctorChart.data.datasets[1].hidden = true;
                 proctorChart.data.datasets[1].data = [];
-                proctorChart.update();
+                try { proctorChart.update(); } catch (e) {}
             } else if (proctorResults.points.length > 0) {
                 // Recalculate with correction
                 calculateProctor();
@@ -250,7 +266,7 @@ let proctorChart = null;
             document.getElementById('mddUnit').textContent = mddUnitText;
 
             proctorChart.options.scales.y.title.text = chartYLabel;
-            proctorChart.update();
+            try { proctorChart.update(); } catch (e) {}
 
             // Recalculate if data exists
             if (proctorResults.points.length > 0) calculateProctor();
@@ -583,7 +599,7 @@ function switchProctorStandard(type) {
                     '<div class="validation-msg validation-warning">⚠️ أعلى كثافة عند طرف المنحنى (مفيش نقطة أعلى منها على الجانبين) — القمة مش محددة. زوّد نقاط على الجانب الآخر؛ القيمة المعروضة هي أعلى نقطة مقاسة.</div>';
             }
 
-            proctorChart.update();
+            try { proctorChart.update(); } catch (e) {}
 
             // جدول قيم التشبع على الشاشة (نفس أرقام الخط المرسوم)
             try { if (window.ELKLINK && ELKLINK.renderZav) ELKLINK.renderZav(); } catch (e) {}
@@ -696,7 +712,7 @@ function switchProctorStandard(type) {
                 proctorChart.data.datasets[1].data = [];
                 proctorChart.data.datasets[1].hidden = true;
                 proctorChart.data.datasets[2].data = [];
-                proctorChart.update();
+                try { proctorChart.update(); } catch (e) {}
             }
 
             // Clear messages
