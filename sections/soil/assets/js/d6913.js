@@ -522,6 +522,8 @@ function onSeparatorChange() {
     }
     // Always rebuild double tables when either separator changes
     buildDoubleTables();
+    // ...and always repaint the final table: changing only the 2nd separator must move the badge too
+    updateFinalTable();
     // Update 2nd separator display
     const sep2El = document.getElementById('separator2Sieve');
     const sep2Disp = document.getElementById('selectedSeparator2Display');
