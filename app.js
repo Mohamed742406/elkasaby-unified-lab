@@ -14,9 +14,10 @@ const CFG = {
     { key:'soil',     name:'قسم التربة',    en:'Soil',      color:'var(--soil)',     entry:'sections/soil/index.html',     tabs:24, tabList:['D6913','D4318','D1883','D2216','D698','CBR'],
       hide:['#elkBanner','#sidebarNav','#elkStatus','#elkMenuBtn','#elkNavBack'], defaultTab:'tabD6913' },
     { key:'asphalt',  name:'قسم الأسفلت',   en:'Asphalt',   color:'var(--asphalt)',  entry:'sections/asphalt/index.html',  tabs:22, tabList:['D6927','C136','D2726','D2041','T283'],
-      hide:['#elkBanner','header#elkBanner','.tb-btn','#langBtnSec','.lang-btn','#accentSelect','label[for="accentSelect"]','#sidebarNav','#elkMenuBtn','#elkNavBack'], defaultTab:'tabC136' },
+      hide:['#elkBanner','header#elkBanner','#langBtnSec','.lang-btn','#accentSelect','label[for="accentSelect"]','#sidebarNav','#elkMenuBtn','#elkNavBack'], defaultTab:'tabC136' },
     { key:'concrete', name:'قسم الخرسانة',  en:'Concrete',  color:'var(--concrete)', entry:'sections/concrete/c39.html',   tabs:15, tabList:['C39','C127','C136','C29','C143','ECP 203'],
-      hide:['aside.cc-side','.mbar','.cc-navov','header.top','header.sticky','.cc-cover','#cc-splitbn','#cc-splitbar','nav.cc-bn'], defaultTab:null },
+      hide:['aside.cc-side','.mbar','.cc-navov','header.top','header.sticky','.cc-cover','#cc-splitbn','#cc-splitbar','nav.cc-bn','nav.side','#sd'], defaultTab:null,
+      pageTabs:[['c39.html','C39 مقاومة الانضغاط'],['index.html','اختبارات المواد'],['mix.html','تصميم الخلطة ACI'],['bs.html','تصميم BS'],['mixengine.html','الخلطة الاقتصادية'],['mixcalib.html','معايرة الخلطة'],['cubes.html','المكعبات'],['tech.html','ورقة الفني'],['stats.html','الإحصاء'],['samples.html','سجل العينات'],['clients.html','سجل العملاء'],['project.html','بيانات المشروع'],['combined.html','التقرير المجمع'],['reports.html','تقارير المحطة'],['c136.html','C136 التحليل المنخلي'],['c127.html','C127 خشن'],['c128.html','C128 ناعم'],['c29.html','C29 الكثافة الظاهرية'],['c88.html','C88 الأصالة'],['c142.html','C142 كتل الطين'],['c117.html','C117 الأنعم من #200'],['c131.html','C131 لوس أنجلوس'],['d2419.html','D2419 المكافئ الرملي'],['d4791.html','D4791 المفلطحة'],['c40.html','C40 الشوائب العضوية']] },
     { key:'plate',    name:'قسم التحميل',   en:'Plate Load',color:'var(--plate)',    entry:'sections/plate/ecp.html',      tabs:4,  tabList:['ECP','BS','ASTM','DIN'],
       hide:['header.top','footer','.crumbs','#langBtn'], defaultTab:null }
   ],
@@ -1353,7 +1354,10 @@ function integrate(sec, fr, sampleCode) {
     }
   } catch (e) {}
   const tabs = [];
-  const side = doc.querySelector('#sidebarNav');
+  if (sec.pageTabs && sec.pageTabs.length) {
+    sec.pageTabs.forEach(function (t) { tabs.push({ href: t[0], label: t[1], kind: 'page' }); });
+  }
+  const side = sec.pageTabs && sec.pageTabs.length ? null : doc.querySelector('#sidebarNav');
   if (side) {
     Array.from(side.querySelectorAll('button')).forEach(b => {
       if (!b.id || b.id === 'collapseBtn' || b.id === 'tabHome' || b.id === 'tabClients') return;
@@ -1378,7 +1382,7 @@ function integrate(sec, fr, sampleCode) {
   if (sec.key === 'plate' && !tabs.length) {
     ['ecp.html', 'bs.html', 'astm.html', 'din.html'].forEach((h, i) => tabs.push({ href: h, label: ['ECP', 'BS', 'ASTM', 'DIN'][i], kind: 'page' }));
   }
-  const cur = (fr.getAttribute('src') || '').split('/').pop();
+  const cur = (fr.getAttribute('src') || '').split('/').pop().split('?')[0];
   const listEl = $('#testList'), selEl = $('#testSel');
   function pick(i) {
     const t = tabs[i]; if (!t) return;

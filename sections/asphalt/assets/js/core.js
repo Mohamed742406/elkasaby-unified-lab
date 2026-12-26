@@ -1,5 +1,7 @@
 /* الهيكل المشترك: التبديل بين التبويبات، البروفايلات، الحفظ المحلي، تصدير/استيراد/إعادة تعيين/مثال، الطباعة */
 const ASPH_TABS = ['Home','C136','C127','C128','C131','D4791','C88','SE','Comb','D2172','Gmm','Marshall','Design','TSR','IDT','IGN','CAN','D5','D36','D113','D92','D70','D2170','D2042','D95','D4402','RTFOT','Core','Qty','Spray'];
+/* تبويبات إضافية بتفتح زي أي تبويب لكنها مش اختبارات (مش داخلة في قوائم اختبارات العملاء) */
+const ASPH_EXTRA = ['ComboRpt'];
 let currentTab = 'Home';
 let currentProfileId = 'taif';
 const TAB_HOOKS = {}; // tab -> {onShow, getState, setState, reset, demo, name}
@@ -11,7 +13,7 @@ function toggleSidebar(){
 }
 function switchTab(tab){
   currentTab = tab;
-  ASPH_TABS.forEach(t => {
+  ASPH_TABS.concat(ASPH_EXTRA).forEach(t => {
     const b = document.getElementById('tab' + t); if (b) b.classList.toggle('sb-active', t === tab);
     const s = document.getElementById('section' + t); if (s) s.classList.toggle('hidden', t !== tab);
     if (s && t !== 'Home' && t !== 'D2172') s.classList.add('lg', 'no-palette');
@@ -124,10 +126,10 @@ function printUnified(list){
   if (list) { const miss = list.filter(t => !on.includes(t)); if (miss.length && on.length) { const nm = t => { const e = document.querySelector('#tab' + t + ' .sb-label'); return e ? e.textContent.trim() : t; }; if (!confirm((window.I18N && I18N.lang === 'en' ? 'These required tests are not complete and will not be printed: ' : 'اختبارات مطلوبة غير مكتملة ولن تُطبع: ') + miss.map(nm).join('، ') + (window.I18N && I18N.lang === 'en' ? '. Continue?' : '. متابعة؟'))) return; } }
   if (!on.length) { alert('لا توجد نتائج مكتملة في أي تبويب بعد.'); return; }
   window.__unifiedClient = list ? (window.CLIENTS && CLIENTS.active() && CLIENTS.active().name || '') : '';
-  ASPH_TABS.forEach(t => { const s = document.getElementById('section' + t); if (!s) return; const show = on.includes(t); s.classList.toggle('hidden', !show); s.classList.toggle('pa-on', show); if (show) { const h = TAB_HOOKS[t]; if (h && h.onShow) h.onShow(); applyRptStyle(t); } });
+  ASPH_TABS.concat(ASPH_EXTRA).forEach(t => { const s = document.getElementById('section' + t); if (!s) return; const show = on.includes(t); s.classList.toggle('hidden', !show); s.classList.toggle('pa-on', show); if (show) { const h = TAB_HOOKS[t]; if (h && h.onShow) h.onShow(); applyRptStyle(t); } });
   window.__marPerPb = !!list; ['Gmm','D2172'].forEach(t => { if (on.includes(t) && window.MR && MR.prep) { try { MR.prep(t); } catch(e){ console.error(e); } } });
   document.body.classList.add('print-report', 'print-all');
-  const done = () => { window.__unifiedClient = ''; window.__marPerPb = false; if (window.MR) MR.clear(); document.body.classList.remove('print-report', 'print-all'); ASPH_TABS.forEach(t => { const s = document.getElementById('section' + t); if (s) s.classList.remove('pa-on'); }); switchTab(currentTab); window.removeEventListener('afterprint', done); };
+  const done = () => { window.__unifiedClient = ''; window.__marPerPb = false; if (window.MR) MR.clear(); document.body.classList.remove('print-report', 'print-all'); ASPH_TABS.concat(ASPH_EXTRA).forEach(t => { const s = document.getElementById('section' + t); if (s) s.classList.remove('pa-on'); }); switchTab(currentTab); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done); setTimeout(() => window.print(), 300);
 }
 function saveTab(tab){
