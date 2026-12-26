@@ -429,3 +429,10 @@ body.tests-hidden .sec-shell{gap:0}
   body.tests-hidden .sec-mbar{display:flex}
 }
 @media (max-width:900px){ #sideBtn{display:none} }
+
+/* ── زر إخفاء/إظهار قائمة الأقسام (ظاهر على كل المقاسات) ── */
+#sideToggle.on{background:#eaf0f9;color:var(--navy);border-color:#d5e2f4}
+body.side-hidden #sideToggle{background:var(--navy);color:#fff;border-color:var(--navy)}
+@media (max-width:900px){
+  #sideToggle{order:0}
+}

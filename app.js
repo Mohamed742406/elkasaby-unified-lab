@@ -749,9 +749,38 @@ function layout(active, body, opts) {
 function setSideHidden(hide) {
   document.body.classList.toggle('side-hidden', !!hide);
   try { localStorage.setItem('elk_side_hidden', hide ? '1' : '0'); } catch (e) {}
-  const b = $('#sideBtn'); if (b) { b.classList.toggle('on', !!hide); b.title = hide ? 'إظهار القائمة' : 'إخفاء القائمة'; }
+  if (hide) closeSideDrawer();
+  syncSideBtns();
   try { if (window.__secFit) window.__secFit(); } catch (e) {}
   setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 60);
+}
+/* قائمة الأقسام على الموبايل بتفتح كدرج فوق الصفحة */
+function closeSideDrawer() {
+  const sb = $('#side'), nv = $('#navVeil');
+  if (sb) sb.classList.remove('open');
+  if (nv) nv.classList.remove('on');
+}
+function sideIsHidden() {
+  if (window.innerWidth <= 900) { const sb = $('#side'); return !(sb && sb.classList.contains('open')); }
+  return document.body.classList.contains('side-hidden');
+}
+function syncSideBtns() {
+  const hidden = sideIsHidden();
+  const label = hidden ? 'إظهار القائمة' : 'إخفاء القائمة';
+  const b = $('#sideBtn'); if (b) { b.classList.toggle('on', !hidden); b.title = label; }
+  const t = $('#sideToggle');
+  if (t) { t.textContent = label; t.classList.toggle('on', !hidden); }
+}
+function toggleSide() {
+  if (window.innerWidth <= 900) {
+    const sb = $('#side'), nv = $('#navVeil');
+    const open = sb ? sb.classList.toggle('open') : false;
+    if (nv) nv.classList.toggle('on', !!open);
+    syncSideBtns();
+    setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 60);
+    return;
+  }
+  setSideHidden(!document.body.classList.contains('side-hidden'));
 }
 /* إخفاء/إظهار قائمة اختبارات القسم */
 function setTestsHidden(hide) {
@@ -765,10 +794,14 @@ function setTestsHidden(hide) {
 
 function bindChrome() {
   const nb = $('#navBtn'), sb = $('#side'), nv = $('#navVeil');
-  if (nb) nb.onclick = () => { sb.classList.toggle('open'); nv.classList.toggle('on'); };
-  if (nv) nv.onclick = () => { sb.classList.remove('open'); nv.classList.remove('on'); };
+  if (nb) nb.onclick = () => { sb.classList.toggle('open'); nv.classList.toggle('on'); syncSideBtns(); };
+  if (nv) nv.onclick = () => { closeSideDrawer(); syncSideBtns(); };
   const sbtn = $('#sideBtn');
-  if (sbtn) sbtn.onclick = () => { setSideHidden(!document.body.classList.contains('side-hidden')); };
+  if (sbtn) sbtn.onclick = () => { toggleSide(); };
+  const stog = $('#sideToggle');
+  if (stog) stog.onclick = () => { toggleSide(); };
+  syncSideBtns();
+  window.addEventListener('resize', () => { try { syncSideBtns(); } catch (e) {} });
   const ob = $('#outBtn'); if (ob) ob.onclick = () => Store.signOut();
   const wb = $('#wsBtn'); if (wb) wb.onclick = () => { location.hash = '#/workspaces'; };
   const lb = $('#langBtn');
@@ -1189,6 +1222,7 @@ async function viewSection(key, params) {
     '<div class="sec-top">' +
       '<div class="sec-name">' + svg('flask', 16) + '<b>' + esc(sec.name) + '</b><span class="tiny">' + esc(sec.en) + ' · ' + sec.tabs + ' اختبار</span></div>' +
       '<div class="grow"></div>' +
+      '<button class="btn sm" id="sideToggle" type="button">إخفاء القائمة</button>' +
       '<button class="btn sm" id="testsBtn" type="button">إخفاء قائمة الاختبارات</button>' +
       '<a class="btn sm" href="#/samples?m=' + sec.key + '">' + svg('list', 14) + ' عينات القسم (' + secList.length + ')</a>' +
       '<a class="btn sm pri" href="#/samples/new?m=' + sec.key + '">' + svg('plus', 14) + ' عينة جديدة</a>' +
@@ -1211,6 +1245,9 @@ async function viewSection(key, params) {
     if (localStorage.getItem('elk_side_hidden') === '1') setSideHidden(true);
     const tb = $('#testsBtn');
     if (tb) tb.onclick = () => setTestsHidden(!document.body.classList.contains('tests-hidden'));
+    const st = $('#sideToggle');
+    if (st) st.onclick = () => toggleSide();
+    try { syncSideBtns(); } catch (e) {}
     setTestsHidden(localStorage.getItem('elk_tests_hidden') === '1');
   } catch (e) {}
   const fr = $('#fr');
@@ -1418,8 +1455,9 @@ function integrate(sec, fr, sampleCode) {
     if (selEl) selEl.value = String(i);
     if (t.kind === 'btn') { const el = doc.getElementById(t.id); if (el) el.click(); }
     else { fr.setAttribute('src', 'sections/' + sec.key + '/' + t.href); }
-    /* اختيار اختبار يقفل قائمة الاختبارات والصفحة تبقى بعرض كامل */
+    /* اختيار اختبار يقفل قائمة الاختبارات وقائمة الأقسام والصفحة تبقى بعرض كامل */
     try { setTestsHidden(true); } catch (e) {}
+    try { closeSideDrawer(); syncSideBtns(); } catch (e) {}
     try { if (window.innerWidth <= 900) window.scrollTo(0, 0); } catch (e) {}
     if (window.ELK_LANG && ELK_LANG.get() === 'en') {
       [120, 400, 900, 1600, 2600].forEach(ms => setTimeout(function () {
