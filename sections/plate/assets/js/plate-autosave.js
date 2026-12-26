@@ -44,18 +44,32 @@
     return n;
   }
   function hm() { var d = new Date(); return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
+  var lastText = 'حفظ تلقائي: جاهز';
   function ind() {
+    var bar = document.getElementById('platePhotoBar');
     var el = document.getElementById('plateAutoInd');
-    if (el) return el;
-    var host = document.getElementById('platePhotoBar') || document.querySelector('main') || document.body;
-    el = document.createElement('div');
+    if (el) {
+      if (bar && !bar.contains(el)) {
+        var row0 = bar.querySelector('#platePhRow') || bar.querySelector('div') || bar;
+        row0.appendChild(el);
+      }
+      if (lastText && el.textContent !== lastText) el.textContent = lastText;
+      return el;
+    }
+    el = document.createElement('span');
     el.id = 'plateAutoInd'; el.className = 'no-print';
-    el.style.cssText = 'font:700 11px Cairo,system-ui,sans-serif;color:#9fb6d4;margin:6px 0 10px;display:inline-block;background:#1b2434;border:1px solid #334155;border-radius:999px;padding:3px 10px';
-    el.textContent = 'حفظ تلقائي: جاهز';
-    host.insertBefore(el, host.firstChild);
+    el.style.cssText = 'font:700 11px Cairo,system-ui,sans-serif;color:#1f3a5f;background:#eef2f8;border:1px solid #cfdcee;border-radius:999px;padding:3px 10px;white-space:nowrap';
+    el.textContent = lastText;
+    if (bar) {
+      var row = bar.querySelector('#platePhRow') || bar.querySelector('div') || bar;
+      row.appendChild(el);
+    } else {
+      var host = document.querySelector('main') || document.body;
+      host.insertBefore(el, host.firstChild);
+    }
     return el;
   }
-  function say(t) { var e = ind(); if (e) e.textContent = t; }
+  function say(t) { lastText = t; var e = ind(); if (e) e.textContent = t; }
 
   var timer = null;
   function boot() {
@@ -68,5 +82,5 @@
     if (!n) say('حفظ تلقائي: جاهز');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-  window.PLATEAUTO = { save: save, restore: restore };
+  window.PLATEAUTO = { save: save, restore: restore, ind: ind };
 })();

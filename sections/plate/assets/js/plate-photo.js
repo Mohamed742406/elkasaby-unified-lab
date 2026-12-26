@@ -144,7 +144,7 @@
     var c = code(), has = !!(c && idx()[c + '|' + name]);
     bar.style.cssText = 'margin:0 0 12px;border:1px solid #cfdcee;border-radius:10px;background:#fff;padding:10px 12px;font-family:Cairo,system-ui,sans-serif;direction:rtl';
     bar.innerHTML =
-      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+      '<div id="platePhRow" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
         '<b style="font-size:.9rem;color:#1f3a5f">صورة الفورمة الورقية — ' + esc(PAGES[name]) + '</b>' +
         '<input id="platePhCode" type="text" dir="ltr" placeholder="كود العينة" value="' + esc(c) + '" style="width:150px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:7px;font:700 12px Cairo,sans-serif">' +
         '<span style="margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap">' +
@@ -160,6 +160,7 @@
     $('platePhCode').oninput = function (e) { setCode(e.target.value); };
     $('platePhCam').onclick = function () { pick('camera'); };
     $('platePhFile').onclick = function () { pick('file'); };
+    try { if (window.PLATEAUTO && PLATEAUTO.ind) PLATEAUTO.ind(); } catch (e) {}
     if (has) {
       $('platePhView').onclick = function () { view(c); };
       $('platePhDel').onclick = function () { del(c); };
