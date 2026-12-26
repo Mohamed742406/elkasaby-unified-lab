@@ -266,7 +266,7 @@
 
   function hideAll() {
     ['elkPhotoDock', 'elkPhotoFab', 'elkPhotoSheet', 'elkPhotoBar'].forEach(function (id) { var e = $(id); if (e) e.style.display = 'none'; });
-    document.body.classList.remove('elk-photo-dock');
+    document.body.classList.remove('elk-photo-dock', 'elk-photo-dock-empty');
   }
 
   function render() {
@@ -278,7 +278,7 @@
       var info = c ? idx()[k] : null;
 
       if (isMobile()) {
-        document.body.classList.remove('elk-photo-dock');
+        document.body.classList.remove('elk-photo-dock', 'elk-photo-dock-empty');
         var dock0 = $('elkPhotoDock'); if (dock0) dock0.style.display = 'none';
         var fab0 = $('elkPhotoFab'); if (fab0) fab0.style.display = 'none';
         var sheet0 = $('elkPhotoSheet'); if (sheet0) sheet0.style.display = 'none';
@@ -325,7 +325,7 @@
       dk.style.display = 'block';
 
       if (!c) {
-        document.body.classList.add('elk-photo-dock');
+        document.body.classList.add('elk-photo-dock', 'elk-photo-dock-empty');
         dk.className = 'elk-ph-dock empty';
         dk.innerHTML = '<div class="elk-ph-h">صورة الفورمة الورقية</div>' +
           '<div class="elk-ph-empty">اكتب كود العينة في شريط السجل فوق التبويب، وبعدها علّق صورة الفورمة بتاعة ' +
@@ -333,7 +333,7 @@
         return;
       }
       if (!info) {
-        document.body.classList.add('elk-photo-dock');
+        document.body.classList.add('elk-photo-dock', 'elk-photo-dock-empty');
         dk.className = 'elk-ph-dock empty';
         dk.innerHTML = '<div class="elk-ph-h">صورة الفورمة — ' + esc(TAB_LABEL[t] || t) + '</div>' +
           '<div class="elk-ph-empty">مفيش صورة معلّقة بالعينة <b>' + esc(c) + '</b> على التبويب ده.</div>' +
@@ -342,12 +342,13 @@
         return;
       }
       if (dockState() === 'min') {
-        document.body.classList.remove('elk-photo-dock');
+        document.body.classList.remove('elk-photo-dock', 'elk-photo-dock-empty');
         dk.className = 'elk-ph-dock min';
         dk.innerHTML = '<button class="elk-ph-mini" onclick="ELKPHOTO.dock(\'open\')" title="عرض صورة الفورمة">صورة الفورمة</button>';
         return;
       }
       document.body.classList.add('elk-photo-dock');
+      document.body.classList.remove('elk-photo-dock-empty');
       dk.className = 'elk-ph-dock open';
       dk.innerHTML = '<div class="elk-ph-h"><b>صورة الفورمة — ' + esc(TAB_LABEL[t] || t) + '</b>' +
         '<button onclick="ELKPHOTO.dock(\'min\')" title="تصغير">تصغير</button></div>' +
@@ -431,7 +432,13 @@
     'body.dark-mode .elk-ph-dock,body.dark-mode #elkPhotoSheet,body.dark-mode .elk-ph-mbox{background:#212631;border-color:#3d4556}',
     'body.dark-mode .elk-ph-h,body.dark-mode .elk-ph-shead,body.dark-mode .elk-ph-mhead,body.dark-mode .elk-ph-msheet-h{background:#2a303c;border-color:#3d4556;color:#cfe0fb}',
     'body.dark-mode .elk-ph-empty,body.dark-mode .elk-ph-code{color:#c5d2e6}',
-    'body.dark-mode .elk-ph-foot button,body.dark-mode .elk-ph-sbtns button,body.dark-mode .elk-ph-h button{background:#2a303c;border-color:#3d4556;color:#cfe0fb}'
+    'body.dark-mode .elk-ph-foot button,body.dark-mode .elk-ph-sbtns button,body.dark-mode .elk-ph-h button{background:#2a303c;border-color:#3d4556;color:#cfe0fb}',
+    /* اللوحة الفاضية: شريط صغير — الصفحة تاخد العرض الكامل، وبتتوسع بس لما فيه صورة */
+    '@media(min-width:981px){body.elk-photo-dock-empty #mainContent{padding-left:122px!important}}',
+    '@media(min-width:981px){.elk-ph-dock.empty{width:104px!important;padding:6px 4px!important;bottom:44px}}',
+    '.elk-ph-dock.empty .elk-ph-h{font-size:10px!important;padding:5px 3px!important;line-height:1.35;text-align:center;white-space:normal}',
+    '.elk-ph-dock.empty .elk-ph-empty{display:none!important}',
+    '.elk-ph-dock.empty .elk-ph-up{width:100%!important;margin:4px 0 0!important;padding:7px 3px!important;font-size:10.5px!important;line-height:1.25;white-space:normal}'
   ].join('\n');
   function injectCss() {
     if ($('elkPhotoStyles')) return;
