@@ -196,16 +196,70 @@
   function tabsWithPhoto(c) { return countFor(c).tabs; }
 
   /* ── الصورة المكبرة ── */
+  /* عارض صورة بحجم الشاشة: تكبير لحد 4x، تحريك، تدوير، وإغلاق واضح — لقراءة أرقام الفورمة */
   function modal(title, src) {
     var m = $('elkPhotoModal');
     if (!m) {
       m = document.createElement('div'); m.id = 'elkPhotoModal'; m.className = 'elk-ph-modal no-print';
-      m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
       document.body.appendChild(m);
     }
-    m.innerHTML = '<div class="elk-ph-mbox"><div class="elk-ph-mhead"><b>' + esc(title) + '</b>' +
-      '<button onclick="document.getElementById(\'elkPhotoModal\').remove()">إغلاق</button></div>' +
-      '<div class="elk-ph-mbody"><img src="' + src + '" alt=""></div></div>';
+    m.innerHTML =
+      '<div class="elk-ph-mbox">' +
+        '<div class="elk-ph-mhead"><b>' + esc(title) + '</b><span class="elk-ph-mzoom" id="elkPhZoom">100%</span>' +
+          '<button type="button" data-act="out" title="تصغير">−</button>' +
+          '<button type="button" data-act="in" title="تكبير">+</button>' +
+          '<button type="button" data-act="rot" title="تدوير">⟳</button>' +
+          '<button type="button" data-act="fit" title="ملاءمة">ملاءمة</button>' +
+          '<button type="button" data-act="close" class="elk-ph-mclose" title="إغلاق">إغلاق ✕</button></div>' +
+        '<div class="elk-ph-mbody" id="elkPhBody"><img id="elkPhImg" src="' + src + '" alt=""></div>' +
+      '</div>';
+    var body = m.querySelector('#elkPhBody'), img = m.querySelector('#elkPhImg'), zl = m.querySelector('#elkPhZoom');
+    var sc = 1, rot = 0, tx = 0, ty = 0, drag = null, pinch = null;
+    function apply() {
+      img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ') rotate(' + rot + 'deg)';
+      zl.textContent = Math.round(sc * 100) + '%';
+    }
+    function zoom(f, cx, cy) {
+      var ns = Math.min(4, Math.max(0.5, sc * f));
+      if (cx != null) { var r = body.getBoundingClientRect(); tx = (tx + (r.width / 2 - cx)) * (ns / sc) - (r.width / 2 - cx); ty = (ty + (r.height / 2 - cy)) * (ns / sc) - (r.height / 2 - cy); }
+      sc = ns; apply();
+    }
+    m.querySelectorAll('[data-act]').forEach(function (b) {
+      b.onclick = function () {
+        var a = b.getAttribute('data-act');
+        if (a === 'in') zoom(1.35);
+        else if (a === 'out') zoom(1 / 1.35);
+        else if (a === 'rot') { rot = (rot + 90) % 360; apply(); }
+        else if (a === 'fit') { sc = 1; rot = 0; tx = 0; ty = 0; apply(); }
+        else if (a === 'close') m.remove();
+      };
+    });
+    img.ondblclick = function () { if (sc > 1.2) { sc = 1; tx = 0; ty = 0; } else { sc = 2.4; } apply(); };
+    body.addEventListener('wheel', function (e) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+    body.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && pinch) return; drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty }; try { body.setPointerCapture(e.pointerId); } catch (x) {} });
+    body.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      tx = drag.tx + (e.clientX - drag.x); ty = drag.ty + (e.clientY - drag.y); apply();
+    });
+    body.addEventListener('pointerup', function () { drag = null; });
+    body.addEventListener('pointercancel', function () { drag = null; });
+    var pts = {};
+    body.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch') pts[e.pointerId] = { x: e.clientX, y: e.clientY }; }, true);
+    body.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'touch' || !pts[e.pointerId]) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pts);
+      if (ids.length === 2) {
+        var a = pts[ids[0]], b = pts[ids[1]];
+        var d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch) { zoom(d / pinch); }
+        pinch = d; drag = null;
+      }
+    }, true);
+    body.addEventListener('pointerup', function (e) { delete pts[e.pointerId]; if (Object.keys(pts).length < 2) pinch = null; }, true);
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+    document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { m.remove(); document.removeEventListener('keydown', esc); } });
+    apply();
   }
 
   function view(c, t) {
@@ -277,7 +331,8 @@
       var k = c ? key(c, t) : '';
       var info = c ? idx()[k] : null;
 
-      if (isMobile()) {
+      /* الشريط جوه التبويب على كل المقاسات — مفيش أي عنصر عايم */
+      if (true) {
         document.body.classList.remove('elk-photo-dock', 'elk-photo-dock-empty');
         var dock0 = $('elkPhotoDock'); if (dock0) dock0.style.display = 'none';
         var fab0 = $('elkPhotoFab'); if (fab0) fab0.style.display = 'none';
@@ -434,6 +489,15 @@
     'body.dark-mode .elk-ph-empty,body.dark-mode .elk-ph-code{color:#c5d2e6}',
     'body.dark-mode .elk-ph-foot button,body.dark-mode .elk-ph-sbtns button,body.dark-mode .elk-ph-h button{background:#2a303c;border-color:#3d4556;color:#cfe0fb}',
     /* اللوحة الفاضية: شريط صغير — الصفحة تاخد العرض الكامل، وبتتوسع بس لما فيه صورة */
+    '.elk-ph-modal{position:fixed;inset:0;background:rgba(8,12,20,.92);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:0}',
+    '.elk-ph-mbox{width:100%;height:100%;display:flex;flex-direction:column;background:#0b1220}',
+    '.elk-ph-mhead{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#131c2b;color:#e6eefc;border-bottom:1px solid #22304a;font-family:Cairo,sans-serif;font-size:12.5px;flex-wrap:wrap}',
+    '.elk-ph-mhead b{flex:1;min-width:120px;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.elk-ph-mhead button{background:#1e293b;color:#dbe7f7;border:1px solid #33475f;border-radius:8px;padding:6px 11px;font:700 12.5px Cairo,sans-serif;cursor:pointer}',
+    '.elk-ph-mhead .elk-ph-mclose{background:#b42318;border-color:#b42318;color:#fff}',
+    '.elk-ph-mzoom{font:700 11.5px ui-monospace,monospace;color:#9fb6d4}',
+    '.elk-ph-mbody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;cursor:grab}',
+    '.elk-ph-mbody img{max-width:100%;max-height:100%;transform-origin:center center;will-change:transform;image-rendering:auto;user-select:none;-webkit-user-drag:none}',
     '@media(min-width:981px){body.elk-photo-dock-empty #mainContent{padding-left:122px!important}}',
     '@media(min-width:981px){.elk-ph-dock.empty{width:104px!important;padding:6px 4px!important;bottom:44px}}',
     '.elk-ph-dock.empty .elk-ph-h{font-size:10px!important;padding:5px 3px!important;line-height:1.35;text-align:center;white-space:normal}',
@@ -480,6 +544,7 @@
 
   window.ELKPHOTO = {
     render: render,
+    viewRaw: modal,
     pick: pick,
     pickDefault: pickDefault,
     view: view,

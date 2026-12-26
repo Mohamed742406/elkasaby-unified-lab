@@ -110,14 +110,65 @@
     el.click();
   }
 
+
+  /* عارض صورة بحجم الصفحة: تكبير لحد 4x، تحريك، تدوير، إغلاق واضح */
+  function showViewer(title, src) {
+    var m = document.getElementById('phViewer');
+    if (!m) { m = document.createElement('div'); m.id = 'phViewer'; document.body.appendChild(m); }
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(8,12,20,.94);z-index:2147483000;display:flex;flex-direction:column;direction:rtl';
+    m.innerHTML =
+      '<div style="display:flex;gap:6px;align-items:center;padding:8px 10px;background:#131c2b;color:#e6eefc;border-bottom:1px solid #22304a;font:700 12.5px Cairo,sans-serif;flex-wrap:wrap">' +
+        '<b style="flex:1;min-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + String(title).replace(/[<>&]/g, '') + '</b>' +
+        '<span id="phZoomLbl" style="font:700 11.5px ui-monospace,monospace;color:#9fb6d4">100%</span>' +
+        '<button type="button" data-a="out" style="background:#1e293b;color:#dbe7f7;border:1px solid #33475f;border-radius:8px;padding:6px 11px;font:700 12.5px Cairo,sans-serif">−</button>' +
+        '<button type="button" data-a="in" style="background:#1e293b;color:#dbe7f7;border:1px solid #33475f;border-radius:8px;padding:6px 11px;font:700 12.5px Cairo,sans-serif">+</button>' +
+        '<button type="button" data-a="rot" style="background:#1e293b;color:#dbe7f7;border:1px solid #33475f;border-radius:8px;padding:6px 11px;font:700 12.5px Cairo,sans-serif">⟳</button>' +
+        '<button type="button" data-a="fit" style="background:#1e293b;color:#dbe7f7;border:1px solid #33475f;border-radius:8px;padding:6px 11px;font:700 12.5px Cairo,sans-serif">ملاءمة</button>' +
+        '<button type="button" data-a="close" style="background:#b42318;color:#fff;border:1px solid #b42318;border-radius:8px;padding:6px 11px;font:700 12.5px Cairo,sans-serif">إغلاق ✕</button>' +
+      '</div>' +
+      '<div id="phViewBody" style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;cursor:grab">' +
+        '<img id="phViewImg" src="' + src + '" alt="" style="max-width:100%;max-height:100%;transform-origin:center center;will-change:transform;user-select:none">' +
+      '</div>';
+    var body = m.querySelector('#phViewBody'), img = m.querySelector('#phViewImg'), lbl = m.querySelector('#phZoomLbl');
+    var sc = 1, rot = 0, tx = 0, ty = 0, drag = null, pinch = null, pts = {};
+    function apply() { img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ') rotate(' + rot + 'deg)'; lbl.textContent = Math.round(sc * 100) + '%'; }
+    function zoom(f, cx, cy) {
+      var ns = Math.min(4, Math.max(0.5, sc * f));
+      if (cx != null) { var r = body.getBoundingClientRect(); tx = (tx + (r.width / 2 - cx)) * (ns / sc) - (r.width / 2 - cx); ty = (ty + (r.height / 2 - cy)) * (ns / sc) - (r.height / 2 - cy); }
+      sc = ns; apply();
+    }
+    m.querySelectorAll('[data-a]').forEach(function (b) {
+      b.onclick = function () {
+        var a = b.getAttribute('data-a');
+        if (a === 'in') zoom(1.35); else if (a === 'out') zoom(1 / 1.35);
+        else if (a === 'rot') { rot = (rot + 90) % 360; apply(); }
+        else if (a === 'fit') { sc = 1; rot = 0; tx = 0; ty = 0; apply(); }
+        else if (a === 'close') m.remove();
+      };
+    });
+    img.ondblclick = function () { if (sc > 1.2) { sc = 1; tx = 0; ty = 0; } else { sc = 2.4; } apply(); };
+    body.addEventListener('wheel', function (e) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+    body.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch') pts[e.pointerId] = { x: e.clientX, y: e.clientY }; drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty }; });
+    body.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'touch' && pts[e.pointerId]) {
+        pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+        var ids = Object.keys(pts);
+        if (ids.length === 2) { var a = pts[ids[0]], b2 = pts[ids[1]]; var d = Math.hypot(a.x - b2.x, a.y - b2.y); if (pinch) zoom(d / pinch); pinch = d; drag = null; return; }
+      }
+      if (!drag) return;
+      tx = drag.tx + (e.clientX - drag.x); ty = drag.ty + (e.clientY - drag.y); apply();
+    });
+    body.addEventListener('pointerup', function (e) { drag = null; delete pts[e.pointerId]; if (Object.keys(pts).length < 2) pinch = null; });
+    body.addEventListener('pointercancel', function () { drag = null; pinch = null; pts = {}; });
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+    document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { m.remove(); document.removeEventListener('keydown', esc); } });
+    apply();
+  }
+
   function view(c, t) {
     dbGet(key(c, t)).then(function (rec) {
-      if (!rec || !rec.data) return;
-      var ov = document.createElement('div');
-      ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.9);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:14px';
-      ov.innerHTML = '<img src="' + rec.data + '" style="max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.5)">';
-      ov.onclick = function () { ov.remove(); };
-      document.body.appendChild(ov);
+      if (!rec || !rec.data) { alert('مفيش صورة محفوظة للتبويب ده.'); return; }
+      showViewer('صورة الفورمة — ' + label(t) + ' · العينة ' + c, rec.data);
     });
   }
 
