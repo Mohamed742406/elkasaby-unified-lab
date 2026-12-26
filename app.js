@@ -792,6 +792,10 @@ function setTestsHidden(hide) {
   setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 60);
 }
 
+[1200, 5000, 15000].forEach(function (t) { setTimeout(checkBuild, t); });
+setInterval(function () { if (!document.hidden) checkBuild(); }, 300000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) checkBuild(); });
+
 function bindChrome() {
   const nb = $('#navBtn'), sb = $('#side'), nv = $('#navVeil');
   if (nb) nb.onclick = () => { sb.classList.toggle('open'); nv.classList.toggle('on'); syncSideBtns(); };
@@ -811,6 +815,49 @@ function bindChrome() {
     lb.title = cur === 'en' ? 'Switch to Arabic' : 'Switch to English';
     lb.onclick = () => { if (window.ELK_LANG) ELK_LANG.toggle(); };
   }
+}
+
+/* ── إصدار البناء: أي رفعة جديدة تظهر من غير ما حد يعمل تحديث قوي ── */
+const BUILD_ID = '20261226h';
+function withBuild(u) {
+  if (!u) return u;
+  if (/^(https?:|blob:|data:|about:)/i.test(u)) return u;
+  return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'v=' + encodeURIComponent(BUILD_ID);
+}
+function showUpdateBar(id) {
+  if (document.getElementById('elkUpdBar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'elkUpdBar';
+  bar.style.cssText = 'position:fixed;inset-inline:0;bottom:0;z-index:99999;background:#0f2a4a;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;font:700 13px Cairo,system-ui,sans-serif;box-shadow:0 -4px 16px rgba(0,0,0,.25)';
+  bar.innerHTML = '<span>فيه نسخة أحدث من النظام جاهزة.</span>';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = 'تحديث الآن';
+  b.style.cssText = 'background:#fff;color:#0f2a4a;border:0;border-radius:8px;padding:7px 16px;font:700 13px Cairo,system-ui,sans-serif;cursor:pointer';
+  b.onclick = function () { location.replace(withBuild(location.pathname) + (location.hash || '')); };
+  bar.appendChild(b);
+  document.body.appendChild(bar);
+}
+function checkBuild() {
+  try {
+    fetch(withBuild('build.json') + '&t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.id || d.id === BUILD_ID) return;
+        const key = 'elk_build_' + d.id;
+        let seen = false;
+        try { seen = sessionStorage.getItem(key) === '1'; } catch (e) {}
+        if (!seen) {
+          try { sessionStorage.setItem(key, '1'); } catch (e) {}
+          const u = new URL(location.href);
+          u.searchParams.set('b', d.id);
+          location.replace(u.toString());
+          return;
+        }
+        showUpdateBar(d.id);
+      })
+      .catch(function () {});
+  } catch (e) {}
 }
 
 const LOGO = '<img class="logoimg" src="img/logo.png" alt="شعار منصة القصبي">';
@@ -1235,7 +1282,7 @@ async function viewSection(key, params) {
       '</aside>' +
       '<div class="sec-main">' +
         '<div class="sec-mbar"><select class="in" id="testSel" aria-label="اختبار"></select></div>' +
-        '<div class="sec-frame"><iframe id="fr" allowfullscreen webkitallowfullscreen mozallowfullscreen src="' + sec.entry + '" title="' + esc(sec.name) + '"></iframe></div>' +
+        '<div class="sec-frame"><iframe id="fr" allowfullscreen webkitallowfullscreen mozallowfullscreen src="' + withBuild(sec.entry) + '" title="' + esc(sec.name) + '"></iframe></div>' +
       '</div>' +
     '</div></div>';
   $('#app').innerHTML = layout('section:' + sec.key, body, { labName: settings.name });
@@ -1454,7 +1501,7 @@ function integrate(sec, fr, sampleCode) {
     $$('.sec-test', listEl || document).forEach(x => x.classList.toggle('on', +x.getAttribute('data-i') === i));
     if (selEl) selEl.value = String(i);
     if (t.kind === 'btn') { const el = doc.getElementById(t.id); if (el) el.click(); }
-    else { fr.setAttribute('src', 'sections/' + sec.key + '/' + t.href); }
+    else { fr.setAttribute('src', withBuild('sections/' + sec.key + '/' + t.href)); }
     /* اختيار اختبار يقفل قائمة الاختبارات وقائمة الأقسام والصفحة تبقى بعرض كامل */
     try { setTestsHidden(true); } catch (e) {}
     try { closeSideDrawer(); syncSideBtns(); } catch (e) {}
