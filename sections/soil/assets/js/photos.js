@@ -14,11 +14,11 @@
 
   var DB = 'elk_draft_photos', STORE = 'ph', IDX_KEY = 'elk_draft_photos_idx_v1';
   var DOCK_KEY = 'elk_photo_dock_state';
-  var TABS = ['D6913', 'D422', 'D4318', 'SoilClass', 'D1557', 'D2216', 'D854', 'CBR', 'SandCone', 'D3080'];
+  var TABS = ['D6913', 'D422', 'D4318', 'SoilClass', 'D1557', 'D2216', 'D854', 'CBR', 'SandCone', 'D3080', 'BoringLog', 'MultiBH'];
   var TAB_LABEL = {
     D6913: 'التدرج D6913', D422: 'الهيدروميتر D7928', D4318: 'أتربرج D4318', SoilClass: 'التصنيف D2487',
     D1557: 'الدمك D1557', D2216: 'المحتوى المائي D2216', D854: 'الكثافة النوعية D854',
-    CBR: 'CBR D1883', SandCone: 'الساند كون D1556', D3080: 'القص المباشر D3080'
+    CBR: 'CBR D1883', SandCone: 'الساند كون D1556', D3080: 'القص المباشر D3080', BoringLog: 'سجل الجسات BH Log', MultiBH: 'مقارنة جسات Multi-BH'
   };
 
   function $(id) { return document.getElementById(id); }
