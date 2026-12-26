@@ -415,3 +415,17 @@ body.sec-open .main{height:calc(100vh - 60px);overflow:hidden;display:flex;flex-
   .sec-top .btn.sm{padding:5px 8px;font-size:11px}
   .sec-sample{padding:5px 8px;gap:7px}
 }
+
+/* ── إخفاء/إظهار القوائم: صفحة بعرض كامل ── */
+body.side-hidden .sidebar{display:none}
+body.tests-hidden .sec-side{display:none}
+#sideBtn.on{background:#eaf0f9;color:var(--navy);border-color:#d5e2f4}
+body.tests-hidden .sec-shell{gap:0}
+@media (min-width:901px){
+  body.side-hidden .main{padding-inline:14px}
+  body.tests-hidden .sec-frame{border-radius:10px}
+}
+@media (max-width:900px){
+  body.tests-hidden .sec-mbar{display:flex}
+}
+@media (max-width:900px){ #sideBtn{display:none} }
