@@ -131,6 +131,7 @@ const SIEVE_LIBRARY = [
 // جدول 1: معامل التصحيح a للهيدروميتر 152H [file:22]
 let currentMethod = 'single';
         let currentSeparator = 4.75;
+        let currentSeparator2 = 9.5;
         let gradationChart = null;
         let results = { method:'single', SMd:0, CSCF1:0, CSCF2:0, unified:[], final:[], dValues:{}, validation:{ok:true,messages:[]} };
         window.combinedCurve = [];
@@ -234,7 +235,7 @@ function updateFinalTable() {
     const displaySieves = ALL_SIEVES.filter(s => s.name !== 'Pan');
     finalBody.innerHTML = displaySieves.map((sieve, idx) => {
         const isSeparator = (sieve.opening === currentSeparator && currentMethod !== 'single') ||
-                            (typeof currentSeparator2 !== 'undefined' && sieve.opening === currentSeparator2 && currentMethod === 'double');
+                            (currentMethod === 'double' && sieve.opening === currentSeparator2);
         return `
             <tr class="${idx % 2 === 0 ? 'bg-gray-50' : 'bg-white'} ${isSeparator ? 'separator-highlight' : ''}">
                 <td class="p-2 text-center border border-gray-300 font-semibold">
@@ -483,8 +484,16 @@ function initializeGradationChart() {
     try { if (window.gradStyle) window.gradStyle('B'); } catch (e) {}
 }
 
+function readSeparator2() {
+    const el = document.getElementById('separator2Sieve');
+    const v = el ? parseFloat(el.value) : NaN;
+    if (!isNaN(v)) currentSeparator2 = v;
+    return currentSeparator2;
+}
+
 function onSeparatorChange() {
     const newSeparator = parseFloat(document.getElementById('separatorSieve').value);
+    readSeparator2();
     if (newSeparator !== currentSeparator) {
         clearCompositeData();
         currentSeparator = newSeparator;
@@ -588,6 +597,7 @@ function buildDoubleTables() {
     if (currentMethod !== 'double') return;
     const sep1 = parseFloat(document.getElementById('separatorSieve').value) || 4.75;
     const sep2 = parseFloat(document.getElementById('separator2Sieve').value) || 2.0;
+    currentSeparator2 = sep2;
     const allSieves = getSieveList();
 
     // 2nd Coarser: from sep1 down to sep2
@@ -1412,10 +1422,13 @@ function validateInputs() {
     const SEP_NAMES = [{n:'3/4 in',mm:19},{n:'3/8 in',mm:9.5},{n:'No.4',mm:4.75},
                        {n:'No.10',mm:2.0},{n:'No.20',mm:0.85},{n:'No.40',mm:0.425}];
     const sep1Name = (() => { const s = SEP_NAMES.find(x => Math.abs(x.mm - currentSeparator) < 0.01); return s ? s.n : currentSeparator + ' mm'; })();
+    const sep2Val = (function () { const el = document.getElementById('separator2Sieve'); const v = el ? parseFloat(el.value) : NaN; return isNaN(v) ? currentSeparator2 : v; })();
+    const sep2Name = (() => { const s = SEP_NAMES.find(x => Math.abs(x.mm - sep2Val) < 0.01); return s ? s.n : sep2Val + ' mm'; })();
 
     // ── Sieve table rows ──────────────────────────────────────────
     const tableRows = unified.map(r => {
-        const isSep = Math.abs(r.opening - currentSeparator) < 0.01 && results.method !== 'single';
+        const isSep = (Math.abs(r.opening - currentSeparator) < 0.01 && results.method !== 'single') ||
+                      (results.method === 'double' && Math.abs(r.opening - sep2Val) < 0.01);
         const sepBadge = isSep ? ' <span style="background:#1e3a5f;color:#fff;border-radius:2px;font-size:5pt;padding:1px 4px;margin-left:2px;">SEP</span>' : '';
         return `<tr>
             <td class="sc">${r.sieve}${sepBadge}</td>
