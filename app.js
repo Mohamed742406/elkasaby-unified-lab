@@ -263,6 +263,23 @@ const Store = {
     if (AUTH && AUTH.configured) {
       try { await AUTH.token(); } catch (e) { localStorage.removeItem('elk_u_session'); return null; }
     }
+    /* الحساب الموقوف ميفتحش حتى لو عنده جلسة قديمة */
+    try {
+      const prof = await this.profileOf(s.email);
+      if (prof && prof.active === false) {
+        LS.set('session', null); localStorage.removeItem('elk_u_session');
+        try { AUTH && AUTH.signOut && AUTH.signOut(); } catch (e) {}
+        this.suspended = { email: s.email, name: prof.name || s.name || s.email };
+        return null;
+      }
+      const mem = await this.docOr404('labs/' + s.lab + '/members/' + docId(String(s.email || '').toLowerCase()));
+      if (mem && mem.active === false) {
+        LS.set('session', null); localStorage.removeItem('elk_u_session');
+        try { AUTH && AUTH.signOut && AUTH.signOut(); } catch (e) {}
+        this.suspended = { email: s.email, name: mem.name || s.name || s.email };
+        return null;
+      }
+    } catch (e) { console.warn('resume: فحص إيقاف الحساب', e && e.message); }
     this.user = s; this.lab = s.lab; return s;
   },
   signOut() { try { if (AUTH) AUTH.signOut(); } catch (e) {} this.user = null; this.lab = null; this.token = null; localStorage.removeItem('elk_u_session'); location.hash = '#/login'; },
@@ -397,7 +414,13 @@ async function saveSampleRecord(rec, id) {
   const out = Object.assign({}, rec);
   out.updatedAt = now;
   out.updatedBy = (Store.user && Store.user.name) || '';
-  if (!id) { out.createdAt = now; out.createdBy = out.updatedBy; }
+  if (!id) {
+    out.createdAt = now; out.createdBy = out.updatedBy;
+    out.ownerEmail = myEmail(); out.ownerName = out.updatedBy;
+  } else if (!out.ownerEmail) {
+    const prev = (await Store.get('labs/' + Store.lab + '/samples/' + id)) || {};
+    if (prev.ownerEmail) { out.ownerEmail = prev.ownerEmail; out.ownerName = prev.ownerName || ''; }
+  }
   const docId = id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
   await Store.put('labs/' + Store.lab + '/samples/' + docId, out);
   return docId;
@@ -623,6 +646,13 @@ async function viewWorkspace() {
   const settings = await loadSettings();
   const lh = await loadLetterhead();
   window.__wsName = settings.name || '';
+  let wsMembers = {}, wsOwner = '', canManageMembers = false;
+  try {
+    wsMembers = await loadUsers();
+    const ws = await Store.get('workspaces/' + Store.lab);
+    wsOwner = String((ws && ws.owner) || '').toLowerCase();
+    canManageMembers = ['gm', 'tech_manager'].indexOf((Store.user || {}).role) >= 0 || (wsOwner && wsOwner === myEmail());
+  } catch (e) { wsMembers = {}; }
   const body = '<div class="hd"><div><h1>بيانات المساحة</h1><div class="desc">الاسم والعنوان والتليفون واللوجو والكليشيه — تظهر في رأس كل تقرير</div></div>' +
       '<div class="grow"></div><a class="btn" href="#/workspaces">مساحات العمل</a></div>' +
     '<div class="card" style="margin-bottom:12px"><div class="card-h">' + svg('labs', 15) + '<span>بيانات المختبر</span><div class="grow"></div><span class="tiny">' + esc(Store.lab) + '</span></div>' +
@@ -654,8 +684,9 @@ async function viewWorkspace() {
       '<span class="tiny" id="lhMsg"></span></div>' +
     '</div></div>';
 
-  $('#app').innerHTML = layout('workspace', body, { labName: settings.name });
+  $('#app').innerHTML = layout('workspace', body + membersCardHtml(wsMembers, canManageMembers), { labName: settings.name });
   bindChrome();
+  bindMemberActions(wsMembers);
 
   let logo = settings.logo || '';
   let lhH = lh.header || '', lhF = lh.footer || '';
@@ -818,7 +849,7 @@ function bindChrome() {
 }
 
 /* ── إصدار البناء: أي رفعة جديدة تظهر من غير ما حد يعمل تحديث قوي ── */
-const BUILD_ID = '20261226h';
+const BUILD_ID = '20261227a';
 function withBuild(u) {
   if (!u) return u;
   if (/^(https?:|blob:|data:|about:)/i.test(u)) return u;
@@ -880,6 +911,10 @@ async function viewLogin() {
   const err = $('#err');
   const pe = sessionStorage.getItem('elk_login_err');
   if (pe) { sessionStorage.removeItem('elk_login_err'); err.textContent = pe; err.classList.add('on'); }
+  else if (Store.suspended) {
+    err.textContent = 'حسابك موقوف — كلّم مدير المساحة' + (Store.suspended.email ? ' (' + Store.suspended.email + ')' : '');
+    err.classList.add('on');
+  }
   const go = async () => {
     const btn = $('#go'); const old = btn.innerHTML;
     err.classList.remove('on'); btn.disabled = true; btn.innerHTML = 'جاري الدخول بجوجل...';
@@ -1723,6 +1758,7 @@ async function viewPlateReport(s, pr, cl, refs, settings, saved, code, test, lh)
   });
   const save = async (toProject) => {
     const rec = { code, test, material: 'plate', projectId: s.projectId, clientId: s.clientId,
+      ownerEmail: myEmail(), ownerName: myName(),
       header: collectHeader(), plate: { plateDia: $('[data-h="__dia"]') ? $('[data-h="__dia"]').value : '', bearingCapacity: $('#bc').value, backfill: $('[data-h="__bf"]') ? $('[data-h="__bf"]').value : '', stages: collectStages() },
       updatedAt: new Date().toISOString(), by: Store.user.name };
     await Store.put('labs/' + Store.lab + '/reports/' + repId, rec);
@@ -1888,7 +1924,9 @@ async function viewUsers() {
       '<td data-l="الدور"><span class="badge b-blue"><span class="dot"></span>' + esc(roleLabel(u)) + '</span>' + (u.mat ? ' <span class="chip mono">' + esc(u.mat) + '</span>' : '') + '</td>' +
       '<td class="tiny full" data-l="الصفحات المفتوحة">' + pages.map(p => '<span class="chip" style="margin:1px">' + esc(CFG.pages[p] || p) + '</span>').join('') + '</td>' +
       '<td data-l="الحالة">' + (u.active === false ? '<span class="badge b-red"><span class="dot"></span>موقوف</span>' : '<span class="badge b-green"><span class="dot"></span>مفعّل</span>') + '</td>' +
-      '<td style="white-space:nowrap"><button class="btn sm" data-edit="' + esc(em) + '">تعديل</button> <button class="btn sm" data-toggle="' + esc(em) + '">' + (u.active === false ? 'تفعيل' : 'إيقاف') + '</button></td></tr>';
+      '<td style="white-space:nowrap"><button class="btn sm" data-edit="' + esc(em) + '">تعديل</button> ' +
+      (u.active === false ? '<button class="btn sm" data-restore="' + esc(em) + '">إرجاع الحساب</button>'
+                          : '<button class="btn sm" data-suspend="' + esc(em) + '">إيقاف الحساب</button>') + '</td></tr>';
   }).join('');
 
   const body = '<div class="hd"><div><h1>المستخدمون والصلاحيات</h1><div class="desc">كل دور بيشوف صفحاته بس — والقائمة والروابط الاتنين مقفولين عليه</div></div><div class="grow"></div>' +
@@ -1914,10 +1952,7 @@ async function viewUsers() {
     ROLEPERM[r] = cur; await saveRolePerms(); route();
   });
   $$('[data-edit]').forEach(b => b.onclick = () => userModal(b.getAttribute('data-edit'), users));
-  $$('[data-toggle]').forEach(b => b.onclick = async () => {
-    const em = b.getAttribute('data-toggle'); const all = await loadUsers();
-    await saveUser(em, Object.assign({}, all[em], { active: all[em].active === false })); route();
-  });
+  bindMemberActions(users);
 }
 
 function userModal(email, users) {
@@ -1950,6 +1985,186 @@ function userModal(email, users) {
   };
 }
 
+
+
+/* ══════════════════════════════════════════════════════════════════
+   إيقاف الحساب وتحويل الشغل المفتوح
+   - الإيقاف = active:false على العضوية + فهرس المستخدم (والقواعد بتمنعه من كل حاجة)
+   - التحويل = بيغيّر المسؤول عن العينات المفتوحة والتقارير غير المنشورة بس
+   - الاسم/التوقيع على تقرير منشور أو معتمد مبيتلمسش خالص
+   ══════════════════════════════════════════════════════════════════ */
+function myEmail() { return String((Store.user && Store.user.email) || '').toLowerCase(); }
+function myName() { return (Store.user && Store.user.name) || ''; }
+
+async function auditLog(action, target, detail) {
+  const rec = { at: new Date().toISOString(), by: myEmail(), byName: myName(),
+                action: action || '', target: target || '', detail: detail || '' };
+  try { await Store.add('labs/' + Store.lab + '/audit', rec); } catch (e) { console.warn('audit log', e); }
+  return rec;
+}
+
+/* مالك السجل: ownerEmail لو موجود، وإلا نرجع للاسم القديم createdBy/updatedBy/by */
+function recOwnerEmail(rec) {
+  return String((rec && (rec.ownerEmail || rec.assigneeEmail)) || '').toLowerCase();
+}
+function recBelongsTo(rec, email, name) {
+  const own = recOwnerEmail(rec);
+  if (own) return own === String(email || '').toLowerCase();
+  const n = String(name || '').trim();
+  if (!n) return false;
+  return [rec.createdBy, rec.updatedBy, rec.by].some(x => String(x || '').trim() === n);
+}
+function isOpenSample(s) {
+  const st = String(s.status || '');
+  return !(st === 'done' || st === 'reported');
+}
+function isOpenReport(r) {
+  return !(r && (r.publishedAt || r.approvedAt || r.published || r.approved));
+}
+
+async function openWorkOf(email, users) {
+  const L = 'labs/' + Store.lab + '/';
+  const em = String(email || '').toLowerCase();
+  const all = users || await loadUsers();
+  const uname = (all[em] && all[em].name) || '';
+  let samples = [], reports = [];
+  try { samples = await Store.list(L + 'samples'); } catch (e) { samples = []; }
+  try { reports = await Store.list(L + 'reports'); } catch (e) { reports = []; }
+  const openS = samples.filter(s => isOpenSample(s) && recBelongsTo(s, em, uname));
+  const openR = reports.filter(r => isOpenReport(r) && recBelongsTo(r, em, uname));
+  return { samples: openS, reports: openR, name: uname };
+}
+
+async function transferWork(fromEmail, toEmail) {
+  const L = 'labs/' + Store.lab + '/';
+  const users = await loadUsers();
+  const to = users[toEmail] || {};
+  const toName = to.name || toEmail;
+  const w = await openWorkOf(fromEmail, users);
+  const now = new Date().toISOString();
+  for (const s of w.samples) {
+    await Store.put(L + 'samples/' + s._id, { ownerEmail: toEmail, ownerName: toName, updatedAt: now });
+  }
+  for (const r of w.reports) {
+    /* بس حقول المسؤولية — by/التوقيع/الاعتماد زي ما هي */
+    await Store.put(L + 'reports/' + r._id, { ownerEmail: toEmail, ownerName: toName, updatedAt: now });
+  }
+  if (w.samples.length || w.reports.length) {
+    await auditLog('تحويل شغل', fromEmail,
+      'إلى ' + toEmail + ' — ' + w.samples.length + ' عينة مفتوحة و' + w.reports.length + ' تقرير غير منشور');
+  }
+  return { samples: w.samples.length, reports: w.reports.length, toName: toName };
+}
+
+async function suspendUser(email, opts) {
+  const users = await loadUsers();
+  const u = users[email] || {};
+  await saveUser(email, Object.assign({}, u, { active: false }));
+  await auditLog('إيقاف حساب', email, (u.name || '') + (u.role ? ' — ' + roleLabel(u) : ''));
+  let tr = null;
+  if (opts && opts.transferTo) tr = await transferWork(email, opts.transferTo);
+  return tr;
+}
+
+async function restoreUser(email) {
+  const users = await loadUsers();
+  const u = users[email] || {};
+  await saveUser(email, Object.assign({}, u, { active: true }));
+  await auditLog('إرجاع حساب', email, u.name || '');
+}
+
+/* كارت التأكيد: بيانات الحساب + الشغل المفتوح + اختيار اللي هيتحوّل له */
+async function suspendModal(email, users, onDone) {
+  users = users || await loadUsers();
+  const u = users[email] || {};
+  const sameRole = Object.keys(users).filter(em => em !== email && users[em].active !== false && users[em].role === u.role);
+  const veil = document.createElement('div');
+  veil.className = 'veil on';
+  veil.innerHTML = '<div class="modal" style="max-width:560px">' +
+    '<div class="mh">' + svg('lock', 16) + ' إيقاف حساب</div>' +
+    '<div class="mb">' +
+      '<div class="card" style="margin:0 0 10px;box-shadow:none;border:1px solid #e3eaf5"><div class="card-b" style="padding:10px 12px">' +
+        '<div style="font-weight:800">' + esc(u.name || email) + '</div>' +
+        '<div class="tiny" dir="ltr">' + esc(email) + '</div>' +
+        '<div class="tiny">الدور: <b>' + esc(roleLabel(u)) + '</b></div>' +
+      '</div></div>' +
+      '<div id="swWork" class="tiny" style="margin:8px 0">بجمع الشغل المفتوح…</div>' +
+      '<label class="f"><span>حوّل الشغل المفتوح إلى (نفس الدور)</span><select class="in" id="swTo">' +
+        (sameRole.length
+          ? sameRole.map(em => '<option value="' + esc(em) + '">' + esc(users[em].name || em) + ' — ' + esc(users[em].email || em) + '</option>').join('')
+          : '<option value="">مفيش مستخدم نشط بنفس الدور</option>') +
+      '</select></label>' +
+      '<div class="note">الحساب هيتوقف فورًا ومش هيفتح أي صفحة أو بيانات (القفل من قواعد فايربيز). ' +
+        'الاسم والتوقيع في أي تقرير منشور أو معتمد مش هيتغيّر.</div>' +
+    '</div>' +
+    '<div class="mf"><button class="btn pri" id="swOk">تأكيد الإيقاف</button><button class="btn" id="swCancel">إلغاء</button></div></div>';
+  document.body.appendChild(veil);
+  const close = () => veil.remove();
+  veil.querySelector('#swCancel').onclick = close;
+
+  let work = { samples: [], reports: [] };
+  try {
+    work = await openWorkOf(email, users);
+    const list = [];
+    if (work.samples.length) list.push('<div style="margin-top:4px"><b>عينات مفتوحة (' + work.samples.length + '):</b> ' +
+      work.samples.slice(0, 8).map(s => esc(sampleKey(s))).join(' · ') + (work.samples.length > 8 ? ' …' : '') + '</div>');
+    if (work.reports.length) list.push('<div style="margin-top:4px"><b>تقارير غير منشورة (' + work.reports.length + '):</b> ' +
+      work.reports.slice(0, 8).map(r => esc((r.code || r._id) + (r.test ? ' / ' + r.test : ''))).join(' · ') + (work.reports.length > 8 ? ' …' : '') + '</div>');
+    if (!list.length) list.push('<div style="margin-top:4px">مفيش شغل مفتوح باسمه.</div>');
+    const wEl = veil.querySelector('#swWork');
+    if (wEl) wEl.innerHTML = '<div style="font-weight:800;margin-bottom:2px">الشغل المفتوح باسمه</div>' + list.join('');
+  } catch (e) {
+    const wEl = veil.querySelector('#swWork');
+    if (wEl) wEl.textContent = 'مش قادر أقرأ الشغل المفتوح: ' + e.message;
+  }
+
+  veil.querySelector('#swOk').onclick = async () => {
+    const to = (veil.querySelector('#swTo') || {}).value || '';
+    const btn = veil.querySelector('#swOk');
+    btn.disabled = true; btn.textContent = 'بيتم الإيقاف…';
+    try {
+      const tr = await suspendUser(email, { transferTo: to });
+      close();
+      toastMsg(tr
+        ? ('اتوقف الحساب، واتحوّل ' + (tr.samples + tr.reports) + ' سجل لـ ' + tr.toName)
+        : 'اتوقف الحساب');
+      if (onDone) onDone(); else route();
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'تأكيد الإيقاف';
+      alert('مش قادر أوقف الحساب: ' + e.message);
+    }
+  };
+}
+
+/* كارت أعضاء المساحة — لمالك المساحة أو المدير */
+function membersCardHtml(users, canManage) {
+  const rows = Object.keys(users).map(em => {
+    const u = users[em];
+    const off = u.active === false;
+    return '<tr><td class="full" data-l="العضو"><b>' + esc(u.name || em) + '</b><div class="tiny" dir="ltr">' + esc(em) + '</div></td>' +
+      '<td data-l="الدور"><span class="badge b-blue"><span class="dot"></span>' + esc(roleLabel(u)) + '</span></td>' +
+      '<td data-l="الحالة">' + (off ? '<span class="badge b-red"><span class="dot"></span>موقوف</span>' : '<span class="badge b-green"><span class="dot"></span>مفعّل</span>') + '</td>' +
+      '<td style="white-space:nowrap">' + (canManage
+        ? (off ? '<button class="btn sm" data-restore="' + esc(em) + '">إرجاع الحساب</button>'
+               : '<button class="btn sm" data-suspend="' + esc(em) + '">إيقاف الحساب</button>')
+        : '<span class="tiny">—</span>') + '</td></tr>';
+  }).join('');
+  return '<div class="card" style="margin-top:12px"><div class="card-h">' + svg('users', 15) + '<span>أعضاء المساحة</span>' +
+    '<div class="grow"></div><span class="tiny">' + Object.keys(users).length + ' عضو</span></div>' +
+    '<table class="tbl resp"><thead><tr><th>العضو</th><th>الدور</th><th>الحالة</th><th>خيارات</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+
+function bindMemberActions(users) {
+  $$('[data-suspend]').forEach(b => b.onclick = () => suspendModal(b.getAttribute('data-suspend'), users));
+  $$('[data-restore]').forEach(b => b.onclick = async () => {
+    const em = b.getAttribute('data-restore');
+    const u = users[em] || {};
+    if (!confirm('إرجاع حساب ' + (u.name || em) + '؟ هيرجع بنفس دوره وصلاحياته.')) return;
+    b.disabled = true;
+    try { await restoreUser(em); toastMsg('اترجّع الحساب'); route(); }
+    catch (e) { b.disabled = false; alert('مش قادر أرجّع الحساب: ' + e.message); }
+  });
+}
 
 /* ===== شاشة واحدة للأدوار والصلاحيات ===== */
 async function viewPerms(params) {

@@ -245,11 +245,19 @@ service cloud.firestore {
     function memRole(lab) { return get(memDoc(lab)).data.role; }
     function isOwner(lab) { return signed() && exists(wsDoc(lab)) && get(wsDoc(lab)).data.owner == myEmail(); }
     function legacy(lab) { return signed() && exists(meDoc()) && meData().lab == lab && meData().role is string; }
-    function canEnter(lab) { return hasMem(lab) || legacy(lab) || isOwner(lab); }
+    /* الحساب الموقوف: ممنوع من كل حاجة — القفل من القواعد مش من الواجهة.
+       بنشيك على سجل العضوية (active) وعلى فهرس المستخدم (active) الاتنين. */
+    function memActive(lab) { return !exists(memDoc(lab)) || get(memDoc(lab)).data.get('active', true) != false; }
+    function profActive() { return !exists(meDoc()) || meData().get('active', true) != false; }
+    function notSuspended(lab) { return signed() && memActive(lab) && profActive(); }
+
+    function canEnter(lab) { return notSuspended(lab) && (hasMem(lab) || legacy(lab) || isOwner(lab)); }
     function isTop(lab) {
-      return isOwner(lab)
+      return notSuspended(lab) && (
+        isOwner(lab)
         || (hasMem(lab) && memRole(lab) in ['gm', 'tech_manager'])
-        || (legacy(lab) && meData().role in ['gm', 'tech_manager']);
+        || (legacy(lab) && meData().role in ['gm', 'tech_manager'])
+      );
     }
     function roleOf(lab) { return hasMem(lab) ? memRole(lab) : (legacy(lab) ? meData().role : 'gm'); }
 
@@ -379,6 +387,15 @@ service cloud.firestore {
         && roleOf(lab) in ['lab_tech', 'lab_supervisor', 'qc_manager', 'tech_manager', 'gm']
         && hasPage(lab, request.resource.data.material);
       allow delete: if isTop(lab);
+    }
+
+    /* سجل التعديلات: المدير بيكتب باسمه، ومحدش يعدّل أو يمسح */
+    match /labs/{lab}/audit/{id} {
+      allow read: if isTop(lab);
+      allow create: if isTop(lab) && request.resource.data.by == myEmail()
+        && request.resource.data.at is string
+        && request.resource.data.action is string;
+      allow update, delete: if false;
     }
 
     /* أي مسار تاني تحت labs ممنوع */
