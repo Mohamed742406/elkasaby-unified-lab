@@ -1925,14 +1925,15 @@ async function viewUsers() {
       '<td class="tiny full" data-l="الصفحات المفتوحة">' + pages.map(p => '<span class="chip" style="margin:1px">' + esc(CFG.pages[p] || p) + '</span>').join('') + '</td>' +
       '<td data-l="الحالة">' + (u.active === false ? '<span class="badge b-red"><span class="dot"></span>موقوف</span>' : '<span class="badge b-green"><span class="dot"></span>مفعّل</span>') + '</td>' +
       '<td style="white-space:nowrap"><button class="btn sm" data-edit="' + esc(em) + '">تعديل</button> ' +
-      (u.active === false ? '<button class="btn sm" data-restore="' + esc(em) + '">إرجاع الحساب</button>'
-                          : '<button class="btn sm" data-suspend="' + esc(em) + '">إيقاف الحساب</button>') + '</td></tr>';
+      (em === myEmail() ? '<span class="tiny">حسابك</span>'
+        : (u.active === false ? '<button class="btn sm" data-restore="' + esc(em) + '">إرجاع الحساب</button>'
+                              : '<button class="btn sm" data-suspend="' + esc(em) + '">إيقاف الحساب</button>')) + '</td></tr>';
   }).join('');
 
   const body = '<div class="hd"><div><h1>المستخدمون والصلاحيات</h1><div class="desc">كل دور بيشوف صفحاته بس — والقائمة والروابط الاتنين مقفولين عليه</div></div><div class="grow"></div>' +
     '<button class="btn pri" id="addU">' + svg('plus', 15) + ' مستخدم جديد</button></div>' +
     '<div class="card"><div class="card-h">' + svg('lock', 15) + '<span>المستخدمون</span><div class="grow"></div><span class="tiny">' + Object.keys(users).length + ' مستخدم</span></div>' +
-    '<table class="tbl resp"><thead><tr><th>المستخدم</th><th>الدور</th><th>الصفحات المفتوحة</th><th>الحالة</th><th>خيارات</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="tblwrap"><table class="tbl resp"><thead><tr><th>المستخدم</th><th>الدور</th><th>الصفحات المفتوحة</th><th>الحالة</th><th>خيارات</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
     '<div class="card" style="margin-top:12px"><div class="card-h">' + svg('lock', 15) + '<span>صلاحيات الأدوار — الصفحات اللي كل دور يفتحها</span><div class="grow"></div><span class="tiny">الحفظ بيتطبق على كل مستخدمي الدور</span></div><div class="card-b">' +
     Object.keys(CFG.roles).map(r => '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;border-bottom:1px solid #eef2f8;padding-bottom:8px">' +
       '<span style="width:130px;font-weight:800;font-size:12.5px">' + esc(CFG.roles[r].label) + '</span>' +
@@ -2145,13 +2146,14 @@ function membersCardHtml(users, canManage) {
       '<td data-l="الدور"><span class="badge b-blue"><span class="dot"></span>' + esc(roleLabel(u)) + '</span></td>' +
       '<td data-l="الحالة">' + (off ? '<span class="badge b-red"><span class="dot"></span>موقوف</span>' : '<span class="badge b-green"><span class="dot"></span>مفعّل</span>') + '</td>' +
       '<td style="white-space:nowrap">' + (canManage
-        ? (off ? '<button class="btn sm" data-restore="' + esc(em) + '">إرجاع الحساب</button>'
-               : '<button class="btn sm" data-suspend="' + esc(em) + '">إيقاف الحساب</button>')
+        ? (em === myEmail() ? '<span class="tiny">حسابك</span>'
+           : (off ? '<button class="btn sm" data-restore="' + esc(em) + '">إرجاع الحساب</button>'
+                  : '<button class="btn sm" data-suspend="' + esc(em) + '">إيقاف الحساب</button>'))
         : '<span class="tiny">—</span>') + '</td></tr>';
   }).join('');
   return '<div class="card" style="margin-top:12px"><div class="card-h">' + svg('users', 15) + '<span>أعضاء المساحة</span>' +
     '<div class="grow"></div><span class="tiny">' + Object.keys(users).length + ' عضو</span></div>' +
-    '<table class="tbl resp"><thead><tr><th>العضو</th><th>الدور</th><th>الحالة</th><th>خيارات</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    '<div class="tblwrap"><table class="tbl resp"><thead><tr><th>العضو</th><th>الدور</th><th>الحالة</th><th>خيارات</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
 }
 
 function bindMemberActions(users) {

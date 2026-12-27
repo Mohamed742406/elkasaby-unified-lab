@@ -436,3 +436,25 @@ body.side-hidden #sideToggle{background:var(--navy);color:#fff;border-color:var(
 @media (max-width:900px){
   #sideToggle{order:0}
 }
+
+/* ── جداول المستخدمين على الموبايل: كارت لكل مستخدم وأزرار بعرض الكارت ── */
+@media (max-width:900px){
+  .tbl.resp{min-width:0!important;width:100%;table-layout:auto}
+  .tbl.resp tbody tr{display:block;width:100%;box-sizing:border-box}
+  .tbl.resp tbody td{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;width:100%;box-sizing:border-box;text-align:right}
+  .tbl.resp tbody td:before{flex:0 0 auto}
+  .tbl.resp tbody td.full{display:block;text-align:right}
+  .tbl.resp tbody td .chip{white-space:normal;max-width:100%}
+  .tbl.resp tbody td[data-l="خيارات"]{
+    display:flex;flex-wrap:wrap;gap:8px;justify-content:stretch;
+    margin-top:8px;padding-top:9px;border-top:1px solid var(--line2);
+  }
+  .tbl.resp tbody td[data-l="خيارات"]:before{display:none}
+  .tbl.resp tbody td[data-l="خيارات"] .btn{flex:1 1 46%;min-width:0;justify-content:center;text-align:center}
+  .tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+
+/* جداول المستخدمين: تفضل جوه الكارت على الديسكتوب كمان */
+.tblwrap>.tbl{width:100%;min-width:0}
+.tbl.resp td .chip{white-space:normal}
+.tbl.resp td{overflow-wrap:anywhere}
