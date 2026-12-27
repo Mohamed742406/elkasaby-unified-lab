@@ -1922,7 +1922,7 @@ async function viewUsers() {
     const pages = allowedPages(u);
     return '<tr><td class="full" data-l="المستخدم"><b>' + esc(u.name) + '</b><div class="tiny" dir="ltr">' + esc(em) + '</div></td>' +
       '<td data-l="الدور"><span class="badge b-blue"><span class="dot"></span>' + esc(roleLabel(u)) + '</span>' + (u.mat ? ' <span class="chip mono">' + esc(u.mat) + '</span>' : '') + '</td>' +
-      '<td class="tiny full" data-l="الصفحات المفتوحة">' + pages.map(p => '<span class="chip" style="margin:1px">' + esc(CFG.pages[p] || p) + '</span>').join('') + '</td>' +
+      '<td class="tiny full" data-l="الصفحات المفتوحة"><div class="pglist">' + pages.map(p => '<span class="pgitem">' + esc(CFG.pages[p] || p) + '</span>').join('') + '</div></td>' +
       '<td data-l="الحالة">' + (u.active === false ? '<span class="badge b-red"><span class="dot"></span>موقوف</span>' : '<span class="badge b-green"><span class="dot"></span>مفعّل</span>') + '</td>' +
       '<td style="white-space:nowrap"><button class="btn sm" data-edit="' + esc(em) + '">تعديل</button> ' +
       (em === myEmail() ? '<span class="tiny">حسابك</span>'
